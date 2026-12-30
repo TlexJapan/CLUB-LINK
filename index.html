@@ -23,7 +23,7 @@ body.dark-theme input,body.dark-theme select,body.dark-theme textarea,body.dark-
 body.dark-theme .setup-wrap{background:radial-gradient(ellipse at 50% 10%,#263553 0,transparent 52%)}
 body.dark-theme .theme-toggle{background:#29364c;color:#e8edf7;border-color:#465671}
 body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(115deg,#172844,#263f70)}
-</style>
+.forum-post{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:18px;margin:12px 0}.forum-post h3{margin:0 0 8px;font-size:15px;color:var(--ink)}.forum-post p{margin:0;color:var(--muted);font-size:13px;line-height:1.8;white-space:pre-wrap}.forum-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:11px;color:var(--muted)}.forum-tag{background:var(--sky);color:var(--blue);border-radius:20px;padding:4px 9px;font-weight:750}.forum-form{display:grid;gap:11px;margin:14px 0 20px}.forum-form input,.forum-form textarea,.forum-form select{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--white);color:var(--ink)}.forum-form textarea{min-height:100px;resize:vertical}body.dark-theme .forum-post{background:#1b2638;border-color:var(--line)}body.dark-theme .forum-form input,body.dark-theme .forum-form textarea,body.dark-theme .forum-form select{background:#131e2e;color:var(--ink);border-color:#3a4961}</style>
 </head>
 <body>
 <header class="topbar">
@@ -38,17 +38,33 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
   <div class="field"><label for="userName">名前</label><input id="userName" maxlength="24" placeholder="名前を入力してください" required></div>
   <div class="field"><label for="clubSelect">参加している部活動</label><select id="clubSelect"><option value="吹奏楽部">吹奏楽部</option><option value="野球部">野球部</option><option value="サッカー部">サッカー部</option><option value="バスケットボール部">バスケットボール部</option><option value="陸上部">陸上部</option><option value="美術部">美術部</option><option value="その他">その他</option></select></div>
   <button class="primary" type="submit">ログインしてはじめる　→</button>
-  <p class="fine">※現在は画面確認用の仮ログインです。入力した情報はこのブラウザ内だけで扱い、Firebase連携・アカウント保存はまだ行いません。</p><button class="teacher-link" type="button" id="teacherEntry">先生・学校管理者はこちら →</button>
+  <p class="fine">※現在は画面確認用の仮ログインです。入力した情報はこのブラウザ内だけで扱い、Firebase連携・アカウント保存はまだ行いません。</p><button class="teacher-link" type="button" id="clubManagerEntry">部活動管理者ログインはこちら →</button><button class="teacher-link" type="button" id="teacherEntry">学校管理者・学校登録はこちら →</button>
  </form>
 </main>
 <main id="appView" class="shell hidden">
  <div class="nav" id="nav">
-  <button class="active" data-page="home">ホーム</button><button data-page="notices">お知らせ</button><button data-page="schedule">練習日程</button><button data-page="events">大会・イベント</button>
+  <button class="active" data-page="home">ホーム</button><button data-page="notices">お知らせ</button><button data-page="schedule">練習日程</button><button data-page="events">大会・イベント</button><button data-page="forum">フォーラム</button>
  </div>
  <section id="pageContent"></section>
  <div class="footer">CLUB LINK · 部活動をつなぐ</div>
 </main>
-<main id="setupView" class="setup-wrap hidden">
+
+<main id="clubLoginView" class="setup-wrap hidden">
+ <form class="setup-card" id="clubLoginForm">
+  <div class="eyebrow">CLUB MANAGER LOGIN</div><h1>部活動管理者ログイン</h1>
+  <p class="sub">担当する部活動を選んでください。ログイン後は選択した部活動だけを管理できます。</p>
+  <div class="field"><label for="clubManagerName">管理者名</label><input id="clubManagerName" maxlength="24" placeholder="例：山田先生" required></div>
+  <div class="field"><label for="clubManagerSelect">担当する部活動</label><select id="clubManagerSelect"></select></div>
+  <button class="primary" type="submit">この部活動を管理する →</button>
+  <button class="teacher-link" type="button" id="clubManagerBack">← ログイン画面に戻る</button>
+  <p class="fine">※現在は仮ログインです。本人確認・担当部活動の権限確認はFirebase連携後に実装します。</p>
+ </form>
+</main>
+<main id="clubManagerView" class="shell hidden">
+ <div class="dash-head"><div class="eyebrow" style="color:#cbd9ff">CLUB MANAGEMENT</div><h1 id="clubManagerTitle">部活動管理</h1><p id="clubManagerWelcome"></p></div>
+ <div class="dash-nav" id="clubDashNav"><button class="active" data-club-admin="overview">概要</button><button data-club-admin="forum">フォーラム投稿</button><button data-club-admin="notices">お知らせ</button><button data-club-admin="schedule">練習日程</button><button data-club-admin="events">大会・イベント</button></div>
+ <section id="clubDashboardContent"></section><div class="footer">CLUB LINK · CLUB MANAGER</div>
+</main><main id="setupView" class="setup-wrap hidden">
  <form class="setup-card" id="setupForm">
   <div class="eyebrow">SCHOOL INITIAL SETUP</div><h1>学校を登録する</h1>
   <p class="sub">CLUB LINKを利用する学校の基本情報と、最初の学校管理者を登録します。</p>
@@ -64,7 +80,7 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
 </main>
 <main id="teacherView" class="shell hidden">
  <div class="dash-head"><div class="eyebrow" style="color:#cbd9ff">SCHOOL MANAGEMENT</div><h1 id="dashSchool">学校管理ダッシュボード</h1><p id="dashWelcome">学校全体の部活動を管理します。</p></div>
- <div class="dash-nav" id="dashNav"><button class="active" data-admin="overview">概要</button><button data-admin="clubs">部活動管理</button><button data-admin="notices">お知らせ</button><button data-admin="schedule">練習日程</button><button data-admin="events">大会・イベント</button><button data-admin="staff">先生・顧問</button></div>
+ <div class="dash-nav" id="dashNav"><button class="active" data-admin="overview">概要</button><button data-admin="clubs">部活動管理</button><button data-admin="notices">お知らせ</button><button data-admin="schedule">練習日程</button><button data-admin="events">大会・イベント</button><button data-admin="forum">フォーラム</button><button data-admin="staff">先生・顧問</button></div>
  <section id="dashboardContent"></section><div class="footer">CLUB LINK · SCHOOL ADMIN</div>
 </main>
 <aside class="profile-panel" id="profilePanel">
@@ -81,16 +97,19 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
 </aside>
 <script>
 const $=s=>document.querySelector(s);
-let user={name:"",club:""},school=null;
+let user={name:"",club:""},school=null,clubManager=null;\nlet forumPosts=[];
 let schoolClubs=["吹奏楽部","野球部","サッカー部","バスケットボール部","陸上部","美術部"];
 const iconFor=club=>({"吹奏楽部":"🎺","野球部":"⚾","サッカー部":"⚽","バスケットボール部":"🏀","陸上部":"🏃","美術部":"🎨"}[club]||"🏫");
 function applyTheme(theme){document.body.classList.toggle("dark-theme",theme==="dark");const b=$("#themeToggle");if(b){b.textContent=theme==="dark"?"☀ ライト":"🌙 ダーク";b.setAttribute("aria-label",theme==="dark"?"ライトテーマに切り替える":"ダークテーマに切り替える");}try{localStorage.setItem("clubLinkTheme",theme);}catch(e){}}
 const savedTheme=(()=>{try{return localStorage.getItem("clubLinkTheme");}catch(e){return null;}})();
 applyTheme(savedTheme==="dark"?"dark":"light");
 $("#themeToggle").addEventListener("click",()=>applyTheme(document.body.classList.contains("dark-theme")?"light":"dark"));
-function showView(id){["loginView","setupView","teacherView","appView"].forEach(x=>{const el=$("#"+x);if(el)el.classList.toggle("hidden",x!==id);});}
+function showView(id){["loginView","clubLoginView","clubManagerView","setupView","teacherView","appView"].forEach(x=>{const el=$("#"+x);if(el)el.classList.toggle("hidden",x!==id);});}
 function syncProfile(){const initial=user.name?user.name.trim().charAt(0):"?";$("#avatarButton").textContent=initial;$("#profileAvatar").textContent=initial;$("#profileName").textContent=user.name||"ゲスト";$("#profileClub").textContent=user.club||"未ログイン";$("#headerLabel").textContent=user.name?user.club+" · "+user.name:"部活動ポータル";}
 $("#teacherEntry").addEventListener("click",()=>showView("setupView"));
+$("#clubManagerEntry").addEventListener("click",()=>{const sel=$("#clubManagerSelect");sel.innerHTML=schoolClubs.map(x=>'<option value="'+x+'">'+x+'</option>').join("");showView("clubLoginView");});
+$("#clubManagerBack").addEventListener("click",()=>showView("loginView"));
+$("#clubLoginForm").addEventListener("submit",e=>{e.preventDefault();clubManager={name:$("#clubManagerName").value.trim(),club:$("#clubManagerSelect").value};if(!clubManager.name)return;user={name:clubManager.name,club:clubManager.club+" 管理"};syncProfile();$("#clubManagerTitle").textContent=clubManager.club+" 管理";$("#clubManagerWelcome").textContent=clubManager.name+" さん｜この部活動のみを管理できます";showView("clubManagerView");renderClubAdmin("overview");});
 $("#backToLogin").addEventListener("click",()=>showView("loginView"));
 $("#setupForm").addEventListener("submit",e=>{e.preventDefault();school={name:$("#schoolName").value.trim(),area:$("#schoolArea").value.trim(),teacher:$("#teacherName").value.trim(),role:$("#teacherRole").value};if(!school.name||!school.teacher)return;$("#dashSchool").textContent=school.name+" 管理ダッシュボード";$("#dashWelcome").textContent=school.teacher+" さん｜"+school.role+(school.area?" · "+school.area:"");user={name:school.teacher,club:school.name+" 管理"};syncProfile();showView("teacherView");renderAdmin("overview");});
 $("#loginForm").addEventListener("submit",e=>{e.preventDefault();user.name=$("#userName").value.trim();user.club=$("#clubSelect").value;if(!user.name)return;syncProfile();showView("appView");render("home");});
@@ -99,7 +118,7 @@ $("#closeProfile").addEventListener("click",()=>$("#profilePanel").classList.rem
 $("#profilePanel").addEventListener("click",e=>{if(e.target===$("#profilePanel"))$("#profilePanel").classList.remove("open");});
 $("#editProfile").addEventListener("click",()=>{const n=prompt("表示する名前",user.name);if(n&&n.trim()){user.name=n.trim();syncProfile();}});
 $("#myActivity").addEventListener("click",()=>alert("現在の所属部活動："+user.club));
-$("#logout").addEventListener("click",()=>{user={name:"",club:""};school=null;syncProfile();$("#profilePanel").classList.remove("open");showView("loginView");});
+$("#logout").addEventListener("click",()=>{user={name:"",club:""};school=null;clubManager=null;syncProfile();$("#profilePanel").classList.remove("open");showView("loginView");});
 $("#nav").addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(b)render(b.dataset.page);});
 function render(page){
 document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
@@ -109,6 +128,7 @@ if(page==="home")h+='<div class="welcome"><div><div class="date">MY CLUB · YOUR
 if(page==="notices")h+='<div class="card notice-list"><div class="notice"><span class="notice-dot"></span><div><h3>CLUB LINKへようこそ！</h3><p>顧問の先生からのお知らせがここに表示されます。Firebase連携後は最新情報が共有されます。</p><time>サンプル</time></div></div><div class="empty">新しいお知らせはありません。</div></div>';
 if(page==="schedule")h+='<div class="card"><div class="empty">練習日程はまだ登録されていません。<br>顧問・管理者が予定を登録すると、ここに表示されます。</div></div>';
 if(page==="events")h+='<div class="card"><div class="empty">大会・コンクール・イベント情報はまだ登録されていません。</div></div>';
+if(page==="forum")h+=renderForum(user.club,false);
 c.innerHTML=h;c.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>render(b.dataset.jump)));
 }
 $("#dashNav").addEventListener("click",e=>{const b=e.target.closest("button[data-admin]");if(b)renderAdmin(b.dataset.admin);});
@@ -118,11 +138,21 @@ const c=$("#dashboardContent");let h="";
 if(page==="overview")h='<div class="stat-grid"><div class="stat"><b>'+schoolClubs.length+'</b><span>登録部活動</span></div><div class="stat"><b>0</b><span>お知らせ</span></div><div class="stat"><b>0</b><span>予定・大会</span></div></div><div class="section-title"><h2>管理メニュー</h2></div><div class="grid"><div class="card"><div class="club-icon">🏫</div><h3>学校情報</h3><p class="sub">'+school.name+'<br>'+(school.area||"所在地未設定")+'</p></div><div class="card"><div class="club-icon">🧑‍🏫</div><h3>管理者</h3><p class="sub">'+school.teacher+' · '+school.role+'</p></div></div><div class="section-title"><h2>最近の更新</h2></div><div class="card empty">まだ投稿はありません。管理メニューから登録できます。</div>';
 if(page==="clubs")h='<div class="admin-row"><h2>部活動管理</h2><button class="small-primary" id="addClub">＋ 部活動を追加</button></div><div class="admin-list">'+schoolClubs.map(x=>'<div class="admin-item"><div><strong>'+x+'</strong><small>顧問未設定</small></div><span class="role-tag">登録済み</span></div>').join("")+'</div><p class="fine">部活動を登録すると、部ごとの顧問・部員・予定を管理できるようになります。</p>';
 if(["notices","schedule","events"].includes(page)){const names={notices:["お知らせを作成","タイトル","本文"],schedule:["練習日程を登録","予定名","内容・集合場所"],events:["大会・イベントを登録","大会名","会場・詳細"]};const n=names[page];h='<div class="admin-row"><h2>'+n[0]+'</h2><span class="role-tag">学校管理者</span></div><form class="admin-form" id="postForm"><input placeholder="'+n[1]+'" required><textarea placeholder="'+n[2]+'" required></textarea>'+(page==="notices"?"":'<input type="date">')+'<select><option>学校全体</option>'+schoolClubs.map(x=>'<option>'+x+'</option>').join("")+'</select><button class="small-primary" type="submit">内容を仮登録</button></form><div class="card empty" id="postResult">投稿内容はデモ表示です。保存・共有はFirebase連携後に実装します。</div>';}
+if(page==="forum")h='<div class="admin-row"><h2>学校全体のフォーラム</h2><span class="role-tag">全ての部活動</span></div><form class="forum-form" id="schoolForumForm"><select id="schoolForumClub">'+schoolClubs.map(x=>'<option>'+x+'</option>').join("")+'</select><input id="schoolForumTitle" placeholder="投稿タイトル（例：明日の集合について）" required><textarea id="schoolForumBody" placeholder="集合時間・場所・持ち物などを入力" required></textarea><button class="small-primary" type="submit">投稿する</button></form><div id="schoolForumFeed">'+renderForum("",true)+'</div>';
 if(page==="staff")h='<div class="admin-row"><h2>先生・顧問の管理</h2><span class="role-tag">学校管理者のみ</span></div><div class="card" style="margin-top:14px"><strong>'+school.teacher+'</strong><p class="sub">'+school.role+' · 学校全体の管理</p></div><div class="card empty">部活動ごとの顧問招待・権限設定はFirebase連携時に追加します。</div>';
 c.innerHTML=h;
 const add=$("#addClub");if(add)add.addEventListener("click",()=>{const v=prompt("追加する部活動名");if(v&&v.trim()){schoolClubs.push(v.trim());renderAdmin("clubs");}});
 const pf=$("#postForm");if(pf)pf.addEventListener("submit",e=>{e.preventDefault();$("#postResult").textContent="入力内容を受け付けました（デモ）。Firebase連携後に共有されます。";});
+const sf=$("#schoolForumForm");if(sf)sf.addEventListener("submit",e=>{e.preventDefault();forumPosts.unshift({club:$("#schoolForumClub").value,title:$("#schoolForumTitle").value.trim(),body:$("#schoolForumBody").value.trim(),author:school.teacher,date:new Date().toLocaleString("ja-JP")});$("#schoolForumFeed").innerHTML=renderForum("",true);sf.reset();});
 }
+
+function renderForum(club,all){const posts=forumPosts.filter(p=>all||p.club===club);if(!posts.length)return '<div class="card empty">まだ投稿はありません。顧問・管理者からの連絡がここにカード形式で表示されます。</div>';return posts.map(p=>'<article class="forum-post"><div class="forum-meta"><span class="forum-tag">'+p.club+'</span><span>'+p.author+'</span><time>'+p.date+'</time></div><h3>'+p.title+'</h3><p>'+p.body+'</p></article>').join("");}
+function renderClubAdmin(page){document.querySelectorAll("#clubDashNav button").forEach(b=>b.classList.toggle("active",b.dataset.clubAdmin===page));const c=$("#clubDashboardContent");let h="";
+if(page==="overview")h='<div class="section-title"><h2>'+clubManager.club+' の管理</h2></div><div class="grid"><div class="card"><div class="club-icon">'+iconFor(clubManager.club)+'</div><h3>'+clubManager.club+'</h3><p class="sub">担当部活動の情報だけを管理できます。</p></div><div class="card"><div class="club-icon">📣</div><h3>フォーラム</h3><p class="sub">集合時間や練習連絡をカードで共有。</p></div></div><div class="section-title"><h2>最近のフォーラム投稿</h2></div>'+renderForum(clubManager.club,false);
+if(page==="forum")h='<div class="admin-row"><h2>'+clubManager.club+' のフォーラム</h2><span class="role-tag">担当部活動のみ</span></div><form class="forum-form" id="clubForumForm"><input id="clubForumTitle" placeholder="投稿タイトル（例：明日の集合について）" required><textarea id="clubForumBody" placeholder="例：明日は8時30分に部室前へ集合してください。持ち物も忘れずに。" required></textarea><button class="small-primary" type="submit">フォーラムに投稿</button></form><div id="clubForumFeed">'+renderForum(clubManager.club,false)+'</div>';
+if(["notices","schedule","events"].includes(page)){const label={notices:"お知らせ",schedule:"練習日程",events:"大会・イベント"}[page];h='<div class="card empty">'+label+'の管理画面です。保存機能はFirebase連携時に追加します。</div>';}
+c.innerHTML=h;const f=$("#clubForumForm");if(f)f.addEventListener("submit",e=>{e.preventDefault();forumPosts.unshift({club:clubManager.club,title:$("#clubForumTitle").value.trim(),body:$("#clubForumBody").value.trim(),author:clubManager.name,date:new Date().toLocaleString("ja-JP")});$("#clubForumFeed").innerHTML=renderForum(clubManager.club,false);f.reset();});}
+$("#clubDashNav").addEventListener("click",e=>{const b=e.target.closest("button[data-club-admin]");if(b)renderClubAdmin(b.dataset.clubAdmin);});
 syncProfile();
 </script>
 </body>
