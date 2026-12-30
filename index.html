@@ -115,7 +115,7 @@ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
 const $ = s => document.querySelector(s);
 let user={name:"",club:""}, school=null, clubManager=null, profile=null, schoolId=null, activeClubId=null;
 let schoolClubs=[], clubRecords=[], forumPosts=[], clubJoinRequests=[], clubMembers=[], clubAccessCodes={};
-let activeUnsubs=[], dataUnsubs=[], currentRole=null, currentPage="home";
+let activeUnsubs=[], dataUnsubs=[], currentRole=null, currentPage="home", memberApprovalUnsub=null;
 
 function showView(id){["loginView","clubLoginView","clubManagerView","setupView","teacherView","appView"].forEach(x=>{const el=$("#"+x);if(el)el.classList.toggle("hidden",x!==id);});}
 function clearListeners(){activeUnsubs.concat(dataUnsubs).forEach(fn=>{try{fn();}catch(e){}});activeUnsubs=[];dataUnsubs=[];}
@@ -206,7 +206,7 @@ $("#setupForm").addEventListener("submit",async e=>{
     const name=$("#schoolName").value.trim(),area=$("#schoolArea").value.trim(),teacher=$("#teacherName").value.trim();
     if(!name||!teacher)throw new Error("学校名と管理者名を入力してください。");
     await db.collection("schools").doc(schoolId).set({schoolId,name,area,teacher,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-    await loadSchool();showView("teacherView");renderAdmin("overview");
+    await loadSchool();subscribeSchoolClubs();showView("teacherView");renderAdmin("overview");
   }catch(e){roleError(e);}
 });
 $("#loginForm").addEventListener("submit",async e=>{
@@ -224,7 +224,7 @@ $("#loginForm").addEventListener("submit",async e=>{
     }
     const appRef=db.collection("applications").doc(u.uid),appSnap=await appRef.get();
     if(appSnap.exists&&appSnap.data().status==="pending"){alert("参加申請は送信済みです。顧問の承認をお待ちください。");return;}
-    await submitApplication(name,code);
+    await submitApplication(name,code);watchMemberApproval(u);
   }catch(err){
     if(err.code==="permission-denied"){alert("参加コードを確認できません。コードまたはFirebaseルールを確認してください。");return;}
     roleError(err);
@@ -237,9 +237,14 @@ async function submitApplication(name,code){
   await db.collection("applications").doc(auth.currentUser.uid).set({uid:auth.currentUser.uid,name,joinCode:code,clubId:codeData.clubId,schoolId:codeData.schoolId,status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   alert("参加申請を送信しました。顧問の承認をお待ちください。");
 }
+function watchMemberApproval(u){
+  if(memberApprovalUnsub){memberApprovalUnsub();memberApprovalUnsub=null;}
+  memberApprovalUnsub=db.collection("memberAccounts").doc(u.uid).onSnapshot(s=>{if(s.exists){memberApprovalUnsub?.();memberApprovalUnsub=null;loadMemberSession(u).catch(roleError);}},roleError);
+  activeUnsubs.push(memberApprovalUnsub);
+}
 async function loadMemberSession(u){
   const member=await db.collection("memberAccounts").doc(u.uid).get();
-  if(!member.exists){showView("loginView");return;}
+  if(!member.exists){showView("loginView");watchMemberApproval(u);return;}
   const m=member.data(),club=await db.collection("clubs").doc(m.clubId).get();
   if(!club.exists){showView("loginView");return;}
   activeClubId=m.clubId;currentRole="member";user={name:m.name,club:club.data().name};syncProfile();showView("appView");listenClub(activeClubId);render("home");
