@@ -12,26 +12,30 @@ Firebase Console → Authentication → Sign-in method で次を有効にしま�
 
 承認済みドメインに `tlexjapan.github.io` を登録します。
 
-## 2. 最初の学校管理者を登録する（初回のみ）
+## 2. 学校管理者の新規登録（各学校が自分で行う）
 
-管理者を誰でも自己登録できるようにすると、第三者が他校の管理者になれてしまいます。
-そのため、最初の学校管理者だけはFirebase Consoleから手動で権限を付与します。
+学校管理者はトップページの「学校管理者・学校登録」からGoogleログインし、学校名・所在地・管理者名を登録します。
+登録処理は Cloud Functions の `registerSchool` が行い、学校IDと `schoolAdmin` 権限をサーバー側で作成します。利用者がFirestoreを直接編集する必要はありません。
 
-1. Authentication → Users で、学校管理者として使うGoogleアカウントで一度ログインします。
-2. そのユーザーの **UID** をコピーします。
-3. Firestore Database → データ でコレクション `users` を作成します。
-4. ドキュメントIDをコピーしたUIDにして、次のフィールドを登録します。
+## 3. Cloud Functions のデプロイ（プロジェクト管理者が初回のみ実施）
 
-| フィールド | 型 | 値の例 |
-|---|---|---|
-| role | string | schoolAdmin |
-| schoolId | string | school-001 |
-| name | string | 山田先生 |
-| schoolName | string | 〇〇中学校 |
+Cloud Functionsを利用するため、FirebaseプロジェクトをBlaze（従量課金）プランに切り替え、課金アカウントをリンクする必要があります。無料枠を超えた利用には料金が発生する場合があります。
 
-`schoolId` は学校ごとに一意の文字列にします。あとで変更しないでください。
+Firebase CLIを使えるPCで、リポジトリを取得して次を実行します。
 
-## 3. Firestoreルールを公開
+```bash
+npm install -g firebase-tools
+firebase login
+firebase use club-1d05e
+cd functions
+npm install
+cd ..
+firebase deploy --only functions:registerSchool
+```
+
+このデプロイはサービス側で一度行えばよく、他校が登録するたびに管理者が作業する必要はありません。
+
+## 4. Firestoreルールを公開
 
 リポジトリ内の `firestore.rules` の内容をすべてコピーし、
 Firebase Console → Firestore Database → ルール に貼り付けて公開します。
@@ -39,19 +43,19 @@ Firebase Console → Firestore Database → ルール に貼り付けて公開�
 このルールでは、管理者・顧問・承認済み部員の権限を分離しています。
 クライアントから自分の管理者権限や所属部活動を作ることはできません。
 
-## 4. 学校の登録
+## 5. 学校の登録
 
 1. [CLUB LINK](https://tlexjapan.github.io/CLUB-LINK/) を開きます。
 2. 「学校管理者・学校登録」から、手順2で登録したGoogleアカウントでログインします。
 3. 学校情報を登録します。
 4. 「部活動管理」から部活動を追加します。
 
-## 5. 顧問の招待
+## 6. 顧問の招待
 
 学校管理画面 →「先生・顧問」から、顧問のGoogleアカウントのメールアドレスと担当部活動を指定して招待します。
 顧問本人が同じGoogleアカウントでログインすると、担当部活動だけを管理できるようになります。
 
-## 6. 部員の参加
+## 7. 部員の参加
 
 1. 顧問が部活動管理 → 部員管理で参加コードを発行します。
 2. 部員は名前と12桁の参加コードで申請します。
