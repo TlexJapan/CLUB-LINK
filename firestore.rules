@@ -84,8 +84,14 @@ service cloud.firestore {
     }
 
     match /clubs/{clubId} {
-      allow get: if clubStaff(clubId) || clubMember(clubId);
-      allow list: if (hasUser() && me().role == "schoolAdmin" && me().schoolId == resource.data.schoolId) || clubStaff(clubId) || clubMember(clubId);
+      // Read the parent club document directly from the user's assigned school/club.
+      // Avoid calling clubStaff() here because it performs an exists/get lookup on this same document.
+      allow get: if (hasUser() && (
+          (me().role == "schoolAdmin" && me().schoolId == resource.data.schoolId) ||
+          (me().role == "advisor" && me().schoolId == resource.data.schoolId && me().clubId == clubId)
+        )) || clubMember(clubId);
+      // Only school administrators need collection queries; advisors and members use point reads.
+      allow list: if hasUser() && me().role == "schoolAdmin" && me().schoolId == resource.data.schoolId;
       allow create: if hasUser() && me().role == "schoolAdmin"
         && request.resource.data.schoolId == me().schoolId
         && validText(request.resource.data.name, 60);
