@@ -71,10 +71,7 @@ service cloud.firestore {
         && request.resource.data.schoolId == schoolId
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.adminUid == request.auth.uid
-        && validText(request.resource.data.name, 60)
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "schoolAdmin"
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolId == schoolId
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolName == request.resource.data.name;
+        && validText(request.resource.data.name, 60);
       allow update: if schoolAdmin(schoolId)
         && request.resource.data.schoolId == resource.data.schoolId
         && request.resource.data.createdBy == resource.data.createdBy
