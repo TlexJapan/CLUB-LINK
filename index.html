@@ -115,6 +115,7 @@ const $ = s => document.querySelector(s);
 let user={name:"",club:""}, school=null, clubManager=null, profile=null, schoolId=null, activeClubId=null;
 let schoolClubs=[], clubRecords=[], forumPosts=[], clubJoinRequests=[], clubMembers=[], clubAccessCodes={};
 let activeUnsubs=[], dataUnsubs=[], currentRole=null, currentPage="home", memberApprovalUnsub=null;
+let schoolRegistrationRequested=false;
 
 function showView(id){["loginView","clubLoginView","clubManagerView","setupView","teacherView","appView"].forEach(x=>{const el=$("#"+x);if(el)el.classList.toggle("hidden",x!==id);});}
 function clearListeners(){activeUnsubs.concat(dataUnsubs).forEach(fn=>{try{fn();}catch(e){}});activeUnsubs=[];dataUnsubs=[];}
@@ -195,8 +196,8 @@ async function googleLogin(){
   catch(e){roleError(e);}
 }
 async function schoolAdminLogin(){
-  try{sessionStorage.setItem("clubLinkSchoolRegistration","1");await auth.signInWithPopup(googleProvider);}
-  catch(e){sessionStorage.removeItem("clubLinkSchoolRegistration");roleError(e);}
+  try{schoolRegistrationRequested=true;sessionStorage.setItem("clubLinkSchoolRegistration","1");await auth.signInWithPopup(googleProvider);const u=auth.currentUser;if(!u)throw new Error("Googleログイン状態を確認できません。");const existing=await db.collection("users").doc(u.uid).get();if(!existing.exists){profile=null;$("#teacherName").value=u.displayName||"";$("#schoolName").value="";$("#googleAuthStatus").textContent="Googleアカウントで本人確認しました。学校情報を入力してください。";showView("setupView");}else{schoolRegistrationRequested=false;sessionStorage.removeItem("clubLinkSchoolRegistration");await loadRole();}}
+  catch(e){schoolRegistrationRequested=false;sessionStorage.removeItem("clubLinkSchoolRegistration");roleError(e);}
 }
 $("#teacherEntry").addEventListener("click",schoolAdminLogin);
 $("#clubManagerEntry").addEventListener("click",googleLogin);
@@ -329,9 +330,9 @@ auth.onAuthStateChanged(async u=>{
   if(!u){showView("loginView");syncProfile();return;}
   try{
     if(u.isAnonymous){await loadMemberSession(u);return;}
-    if(sessionStorage.getItem("clubLinkSchoolRegistration")==="1"){
+    if(schoolRegistrationRequested||sessionStorage.getItem("clubLinkSchoolRegistration")==="1"){
       const existing=await db.collection("users").doc(u.uid).get();
-      if(!existing.exists){profile=null;$("#teacherName").value=u.displayName||"";$("#schoolName").value="";showView("setupView");return;}
+      if(!existing.exists){profile=null;$("#teacherName").value=u.displayName||"";$("#schoolName").value="";$("#googleAuthStatus").textContent="Googleアカウントで本人確認しました。学校情報を入力してください。";showView("setupView");return;}
       sessionStorage.removeItem("clubLinkSchoolRegistration");
     }
     await loadRole();
