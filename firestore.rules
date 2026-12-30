@@ -1,63 +1,47 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    function signedIn() {
-      return request.auth != null;
-    }
-
+    function signedIn() { return request.auth != null; }
     function hasUser() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
-
     function me() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
-
     function schoolAdmin(schoolId) {
-      return hasUser()
-        && me().role == "schoolAdmin"
-        && me().schoolId == schoolId;
+      return hasUser() && me().role == "schoolAdmin" && me().schoolId == schoolId;
     }
-
     function clubExists(clubId) {
       return exists(/databases/$(database)/documents/clubs/$(clubId));
     }
-
     function clubData(clubId) {
       return get(/databases/$(database)/documents/clubs/$(clubId)).data;
     }
-
     function clubStaff(clubId) {
       return signedIn() && clubExists(clubId) && (
-        schoolAdmin(clubData(clubId).schoolId)
-        || (hasUser()
-          && me().role == "advisor"
-          && me().schoolId == clubData(clubId).schoolId
-          && me().clubId == clubId)
+        schoolAdmin(clubData(clubId).schoolId) ||
+        (hasUser() && me().role == "advisor" &&
+          me().schoolId == clubData(clubId).schoolId &&
+          me().clubId == clubId)
       );
     }
-
     function clubMember(clubId) {
-      return signedIn()
-        && exists(/databases/$(database)/documents/clubs/$(clubId)/members/$(request.auth.uid));
+      return signedIn() &&
+        exists(/databases/$(database)/documents/clubs/$(clubId)/members/$(request.auth.uid));
+    }
+    function validText(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength;
     }
 
-    function validText(field, maxLength) {
-      return field is string && field.size() > 0 && field.size() <= maxLength;
-    }
-
-    // Role documents are never writable by ordinary clients.
-    // Initial school administrators are provisioned in Firebase Console.
+    // School administrators are provisioned by the project owner in Firebase Console.
+    // Clients cannot assign or modify their own roles.
     match /users/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow list: if false;
-
-      // Advisors can claim only an invitation addressed to their verified Google email.
       allow create: if signedIn()
         && request.auth.uid == uid
         && request.auth.token.firebase.sign_in_provider == "google.com"
+        && request.auth.token.email is string
         && exists(/databases/$(database)/documents/staffInvites/$(request.auth.token.email))
         && get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.active == true
         && get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.email == request.auth.token.email
@@ -68,48 +52,26 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // School records.
     match /schools/{schoolId} {
       allow get: if hasUser() && me().schoolId == schoolId;
       allow list: if false;
       allow create: if schoolAdmin(schoolId)
-        && request.resource.data.schoolId == schoolId;
+        && request.resource.data.schoolId == schoolId
+        && validText(request.resource.data.name, 60);
       allow update: if schoolAdmin(schoolId)
         && request.resource.data.schoolId == resource.data.schoolId;
       allow delete: if false;
     }
 
-    // Clubs are top-level so each club can be queried independently.
     match /clubs/{clubId} {
       allow get, list: if clubStaff(clubId) || clubMember(clubId);
-      allow create: if hasUser()
-        && me().role == "schoolAdmin"
+      allow create: if hasUser() && me().role == "schoolAdmin"
         && request.resource.data.schoolId == me().schoolId
         && validText(request.resource.data.name, 60);
       allow update: if clubStaff(clubId)
         && request.resource.data.schoolId == resource.data.schoolId;
-      allow delete: if hasUser()
-        && me().role == "schoolAdmin"
+      allow delete: if hasUser() && me().role == "schoolAdmin"
         && me().schoolId == resource.data.schoolId;
-
-      match /applications/{uid} {
-        allow create: if signedIn()
-          && request.auth.uid == uid
-          && request.resource.data.uid == uid
-          && request.resource.data.status == "pending"
-          && validText(request.resource.data.name, 24)
-          && request.resource.data.joinCode is string
-          && exists(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode))
-          && get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.active == true
-          && get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.clubId == clubId
-          && get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.schoolId == clubData(clubId).schoolId;
-        allow get: if request.auth.uid == uid || clubStaff(clubId);
-        allow list: if clubStaff(clubId);
-        allow update: if clubStaff(clubId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status","reviewedAt","reviewedBy"])
-          && request.resource.data.status in ["approved","rejected"];
-        allow delete: if clubStaff(clubId);
-      }
 
       match /members/{uid} {
         allow get: if request.auth.uid == uid || clubStaff(clubId);
@@ -132,7 +94,6 @@ service cloud.firestore {
           && request.resource.data.authorUid == resource.data.authorUid;
         allow delete: if clubStaff(clubId);
       }
-
       match /schedules/{postId} {
         allow read: if clubMember(clubId) || clubStaff(clubId);
         allow create: if clubStaff(clubId)
@@ -142,7 +103,6 @@ service cloud.firestore {
           && request.resource.data.authorUid == resource.data.authorUid;
         allow delete: if clubStaff(clubId);
       }
-
       match /events/{postId} {
         allow read: if clubMember(clubId) || clubStaff(clubId);
         allow create: if clubStaff(clubId)
@@ -152,7 +112,6 @@ service cloud.firestore {
           && request.resource.data.authorUid == resource.data.authorUid;
         allow delete: if clubStaff(clubId);
       }
-
       match /forumPosts/{postId} {
         allow read: if clubMember(clubId) || clubStaff(clubId);
         allow create: if (clubMember(clubId) || clubStaff(clubId))
@@ -166,11 +125,10 @@ service cloud.firestore {
       }
     }
 
-    // Private join codes: no client may read them directly.
-    // Rules validate a submitted code through get() during application creation.
+    // A join code is validated only inside an application write. It is never readable by clients.
     match /joinCodes/{code} {
       allow get, list: if false;
-      allow create: if signedIn()
+      allow create: if signedIn() && hasUser()
         && request.resource.data.active == true
         && clubStaff(request.resource.data.clubId)
         && request.resource.data.schoolId == clubData(request.resource.data.clubId).schoolId
@@ -178,7 +136,35 @@ service cloud.firestore {
       allow update, delete: if clubStaff(resource.data.clubId);
     }
 
-    // School admins create invitations; the invited Google account can claim its role.
+    // Global applications allow a student to submit without reading private code documents.
+    match /applications/{uid} {
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.status == "pending"
+        && validText(request.resource.data.name, 24)
+        && request.resource.data.joinCode is string
+        && exists(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode))
+        && get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.active == true
+        && request.resource.data.clubId == get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.clubId
+        && request.resource.data.schoolId == get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.schoolId;
+      allow get: if request.auth.uid == uid || clubStaff(resource.data.clubId);
+      allow list: if clubStaff(resource.data.clubId);
+      allow update: if clubStaff(resource.data.clubId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status","reviewedAt","reviewedBy"])
+        && request.resource.data.status in ["approved","rejected"];
+      allow delete: if clubStaff(resource.data.clubId);
+    }
+
+    match /memberAccounts/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if clubStaff(request.resource.data.clubId)
+        && request.resource.data.uid == uid
+        && request.resource.data.status == "active";
+      allow update, delete: if clubStaff(resource.data.clubId);
+    }
+
     match /staffInvites/{email} {
       allow get: if signedIn() && request.auth.token.email == email;
       allow list: if false;
@@ -188,12 +174,19 @@ service cloud.firestore {
         && request.resource.data.email == email
         && request.resource.data.active is bool
         && clubData(request.resource.data.clubId).schoolId == me().schoolId;
-      allow delete: if hasUser()
-        && me().role == "schoolAdmin"
+      allow update: if (
+        signedIn() && request.auth.token.email == email
+        && resource.data.active == true
+        && request.resource.data.active == false
+        && request.resource.data.claimedUid == request.auth.uid
+      ) || (
+        hasUser() && me().role == "schoolAdmin"
+        && request.resource.data.schoolId == me().schoolId
+      );
+      allow delete: if hasUser() && me().role == "schoolAdmin"
         && resource.data.schoolId == me().schoolId;
     }
 
-    // No other collections or documents are accessible.
     match /{document=**} {
       allow read, write: if false;
     }
