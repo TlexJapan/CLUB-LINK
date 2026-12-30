@@ -85,7 +85,7 @@ service cloud.firestore {
 
     match /clubs/{clubId} {
       allow get: if clubStaff(clubId) || clubMember(clubId);
-      allow list: if schoolAdmin(resource.data.schoolId) || clubStaff(clubId) || clubMember(clubId);
+      allow list: if (hasUser() && me().role == "schoolAdmin" && me().schoolId == resource.data.schoolId) || clubStaff(clubId) || clubMember(clubId);
       allow create: if hasUser() && me().role == "schoolAdmin"
         && request.resource.data.schoolId == me().schoolId
         && validText(request.resource.data.name, 60);
