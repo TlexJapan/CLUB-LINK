@@ -116,6 +116,7 @@ let user={name:"",club:""}, school=null, clubManager=null, profile=null, schoolI
 let schoolClubs=[], clubRecords=[], forumPosts=[], clubJoinRequests=[], clubMembers=[], clubAccessCodes={};
 let activeUnsubs=[], dataUnsubs=[], currentRole=null, currentPage="home", memberApprovalUnsub=null;
 let schoolRegistrationRequested=false;
+let clubLinkStage="初期化";
 
 function showView(id){["loginView","clubLoginView","clubManagerView","setupView","teacherView","appView"].forEach(x=>{const el=$("#"+x);if(el)el.classList.toggle("hidden",x!==id);});}
 function clearListeners(){activeUnsubs.concat(dataUnsubs).forEach(fn=>{try{fn();}catch(e){}});activeUnsubs=[];dataUnsubs=[];}
@@ -125,7 +126,7 @@ applyTheme(localStorage.getItem("clubLinkTheme")==="dark"?"dark":"light");
 $("#themeToggle").addEventListener("click",()=>applyTheme(document.body.classList.contains("dark-theme")?"light":"dark"));
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function iconFor(club){return ({"吹奏楽部":"🎺","野球部":"⚾","サッカー部":"⚽","バスケットボール部":"🏀","陸上部":"🏃","美術部":"🎨"}[club]||"🏫");}
-function roleError(e){console.error(e);alert("処理に失敗しました。権限または入力内容を確認してください。\n"+(e.message||e));}
+function roleError(e){console.error("CLUB LINK stage:",clubLinkStage,e);alert("失敗した処理："+clubLinkStage+"\\n"+"処理に失敗しました。権限または入力内容を確認してください。\n"+(e.message||e));}
 function col(clubId,name){return db.collection("clubs").doc(clubId).collection(name);}
 function stopData(){dataUnsubs.forEach(fn=>fn());dataUnsubs=[];}
 function listenClub(clubId){
@@ -151,18 +152,22 @@ function listenClubManagement(clubId){
   dataUnsubs.push(memSub);
 }
 async function loadSchool(){
+  clubLinkStage="学校情報の読み込み";
   const snap=await db.collection("schools").doc(schoolId).get();
   if(!snap.exists){showView("setupView");$("#googleAuthStatus").textContent="管理者アカウントを確認しました。学校情報を登録してください。";$("#teacherName").value=profile.name||auth.currentUser.displayName||"";$("#schoolName").value=profile.schoolName||"";return false;}
   school={id:snap.id,...snap.data()};
   $("#dashSchool").textContent=school.name+" 管理ダッシュボード";
   $("#dashWelcome").textContent=(profile.name||user.name)+" さん｜学校全体の管理"+(school.area?" · "+school.area:"");
+  clubLinkStage="学校の部活動一覧の読み込み";
   const clubs=await db.collection("clubs").where("schoolId","==",schoolId).get();
   clubRecords=clubs.docs.map(d=>({id:d.id,...d.data()}));schoolClubs=clubRecords.map(c=>c.name);
   return true;
 }
 async function loadRole(){
+  clubLinkStage="Googleアカウント情報の読み込み";
   const u=auth.currentUser;
   if(!u)return;
+  clubLinkStage="ユーザー権限の読み込み";
   const snap=await db.collection("users").doc(u.uid).get();
   if(!snap.exists){await checkStaffInvite(u);return;}
   profile=snap.data();currentRole=profile.role;
@@ -213,10 +218,13 @@ $("#setupForm").addEventListener("submit",async e=>{
     const newSchoolRef=db.collection("schools").doc();
     const schoolData={schoolId:newSchoolRef.id,name:schoolName,area,teacher:teacherName,email:auth.currentUser.email||"",createdBy:uid,adminUid:uid,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
     const userData={role:"schoolAdmin",schoolId:newSchoolRef.id,name:teacherName,schoolName,email:auth.currentUser.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+    clubLinkStage="学校・管理者アカウントの作成";
     const batch=db.batch();
     batch.set(newSchoolRef,schoolData);
     batch.set(db.collection("users").doc(uid),userData);
+    clubLinkStage="学校・管理者アカウントの保存";
     await batch.commit();
+    clubLinkStage="登録後の学校情報読み込み";
     sessionStorage.removeItem("clubLinkSchoolRegistration");
     profile=userData;
     schoolId=newSchoolRef.id;currentRole="schoolAdmin";user={name:teacherName,club:schoolName+" 管理"};syncProfile();
