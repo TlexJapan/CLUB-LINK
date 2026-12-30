@@ -38,7 +38,7 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
   <div class="field"><label for="userName">名前</label><input id="userName" maxlength="24" placeholder="名前を入力してください" required></div>
   <div class="field"><label for="clubSelect">参加している部活動</label><select id="clubSelect"><option value="吹奏楽部">吹奏楽部</option><option value="野球部">野球部</option><option value="サッカー部">サッカー部</option><option value="バスケットボール部">バスケットボール部</option><option value="陸上部">陸上部</option><option value="美術部">美術部</option><option value="その他">その他</option></select></div>
   <button class="primary" type="submit">ログインしてはじめる　→</button>
-  <p class="fine">※現在は画面確認用の仮ログインです。入力した情報はこのブラウザ内だけで扱い、Firebase連携・アカウント保存はまだ行いません。</p><button class="teacher-link" type="button" id="clubManagerEntry">部活動管理者ログインはこちら →</button><button class="teacher-link" type="button" id="teacherEntry">学校管理者・学校登録はこちら →</button>
+  <p class="fine">部員ログインと部活動管理者の本人確認・権限設定は次の工程で接続します。</p><button class="teacher-link" type="button" id="clubManagerEntry">部活動管理者ログインはこちら →</button><button class="teacher-link" type="button" id="teacherEntry">学校管理者・学校登録はこちら →</button>
  </form>
 </main>
 <main id="appView" class="shell hidden">
@@ -57,7 +57,7 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
   <div class="field"><label for="clubManagerSelect">担当する部活動</label><select id="clubManagerSelect"></select></div>
   <button class="primary" type="submit">この部活動を管理する →</button>
   <button class="teacher-link" type="button" id="clubManagerBack">← ログイン画面に戻る</button>
-  <p class="fine">※現在は仮ログインです。本人確認・担当部活動の権限確認はFirebase連携後に実装します。</p>
+  <p class="fine">部活動管理者のGoogle本人確認と担当部活動の権限確認は次の工程で接続します。</p>
  </form>
 </main>
 <main id="clubManagerView" class="shell hidden">
@@ -68,14 +68,14 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
  <form class="setup-card" id="setupForm">
   <div class="eyebrow">SCHOOL INITIAL SETUP</div><h1>学校を登録する</h1>
   <p class="sub">CLUB LINKを利用する学校の基本情報と、最初の学校管理者を登録します。</p>
-  <div class="step"><span class="on"></span><span class="on"></span><span></span></div>
+  <div class="step"><span class="on"></span><span class="on"></span><span></span></div><p class="fine" id="googleAuthStatus">Googleアカウントで本人確認します。</p>
   <div class="field"><label for="schoolName">学校名 *</label><input id="schoolName" maxlength="60" placeholder="例：〇〇中学校" required></div>
   <div class="field"><label for="schoolArea">所在地（市区町村まで・任意）</label><input id="schoolArea" maxlength="50" placeholder="例：岩手県一関市"></div>
   <div class="field"><label for="teacherName">学校管理者の表示名 *</label><input id="teacherName" maxlength="24" placeholder="例：山田先生" required></div>
   <div class="field"><label for="teacherRole">担当区分</label><select id="teacherRole"><option>学校管理者</option><option>部活動担当教員</option></select></div>
   <button class="primary" type="submit">学校を作成して管理画面へ →</button>
   <button class="teacher-link" type="button" id="backToLogin">← 部員ログインに戻る</button>
-  <p class="fine">※現在は操作イメージを確認するための仮登録です。学校の作成・権限管理・本人確認はFirebase連携後に実装します。</p>
+  <p class="fine">Googleアカウントで本人確認済みです。学校情報のFirestore保存と管理者権限の設定は次の工程で接続します。</p>
  </form>
 </main>
 <main id="teacherView" class="shell hidden">
@@ -95,7 +95,23 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
   <p class="fine">プロフィールとログイン状態は現在デモ表示です。Firebase連携後にアカウント機能を追加します。</p>
  </div>
 </aside>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCiL3P7WkH5ApIrw0A_HUZ_Oa4VJWSLemM",
+  authDomain: "club-1d05e.firebaseapp.com",
+  projectId: "club-1d05e",
+  storageBucket: "club-1d05e.firebasestorage.app",
+  messagingSenderId: "533594080256",
+  appId: "1:533594080256:web:f3c65a3833fe1d61c244e5",
+  measurementId: "G-MSDBX7RQ5F"
+};
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const googleProvider = new firebase.auth.GoogleAuthProvider();
 const $=s=>document.querySelector(s);
 let user={name:"",club:""},school=null,clubManager=null;
 let forumPosts=[];
@@ -107,7 +123,19 @@ applyTheme(savedTheme==="dark"?"dark":"light");
 $("#themeToggle").addEventListener("click",()=>applyTheme(document.body.classList.contains("dark-theme")?"light":"dark"));
 function showView(id){["loginView","clubLoginView","clubManagerView","setupView","teacherView","appView"].forEach(x=>{const el=$("#"+x);if(el)el.classList.toggle("hidden",x!==id);});}
 function syncProfile(){const initial=user.name?user.name.trim().charAt(0):"?";$("#avatarButton").textContent=initial;$("#profileAvatar").textContent=initial;$("#profileName").textContent=user.name||"ゲスト";$("#profileClub").textContent=user.club||"未ログイン";$("#headerLabel").textContent=user.name?user.club+" · "+user.name:"部活動ポータル";}
-$("#teacherEntry").addEventListener("click",()=>showView("setupView"));
+$("#teacherEntry").addEventListener("click",async()=>{
+  try {
+    const result=await auth.signInWithPopup(googleProvider);
+    window.clubLinkGoogleUser=result.user;
+    showView("setupView");
+    const name=$("#teacherName");
+    if(name&&!name.value) name.value=result.user.displayName||"";
+    const note=$("#googleAuthStatus");
+    if(note) note.textContent="Googleログイン済み："+(result.user.email||"");
+  } catch(error) {
+    alert("Googleログインに失敗しました。"+(error.code==="auth/unauthorized-domain"?" Firebaseの承認済みドメインに tlexjapan.github.io を追加してください。":error.message));
+  }
+});
 $("#clubManagerEntry").addEventListener("click",()=>{const sel=$("#clubManagerSelect");sel.innerHTML=schoolClubs.map(x=>'<option value="'+x+'">'+x+'</option>').join("");showView("clubLoginView");});
 $("#clubManagerBack").addEventListener("click",()=>showView("loginView"));
 $("#clubLoginForm").addEventListener("submit",e=>{e.preventDefault();clubManager={name:$("#clubManagerName").value.trim(),club:$("#clubManagerSelect").value};if(!clubManager.name)return;user={name:clubManager.name,club:clubManager.club+" 管理"};syncProfile();$("#clubManagerTitle").textContent=clubManager.club+" 管理";$("#clubManagerWelcome").textContent=clubManager.name+" さん｜この部活動のみを管理できます";showView("clubManagerView");renderClubAdmin("overview");});
