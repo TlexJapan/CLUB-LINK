@@ -67,8 +67,14 @@ service cloud.firestore {
       allow create: if hasUser() && me().role == "schoolAdmin"
         && request.resource.data.schoolId == me().schoolId
         && validText(request.resource.data.name, 60);
-      allow update: if clubStaff(clubId)
-        && request.resource.data.schoolId == resource.data.schoolId;
+      allow update: if (
+        schoolAdmin(resource.data.schoolId)
+        && request.resource.data.schoolId == resource.data.schoolId
+      ) || (
+        hasUser() && me().role == "advisor" && me().clubId == clubId
+        && me().schoolId == resource.data.schoolId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["activeJoinCode"])
+      );
       allow delete: if hasUser() && me().role == "schoolAdmin"
         && me().schoolId == resource.data.schoolId;
 
@@ -133,7 +139,12 @@ service cloud.firestore {
         && clubStaff(request.resource.data.clubId)
         && request.resource.data.schoolId == clubData(request.resource.data.clubId).schoolId
         && request.resource.data.code == code;
-      allow update, delete: if clubStaff(resource.data.clubId);
+      allow update: if clubStaff(resource.data.clubId)
+        && request.resource.data.clubId == resource.data.clubId
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active"]);
+      allow delete: if clubStaff(resource.data.clubId);
     }
 
     match /applications/{uid} {
@@ -143,6 +154,7 @@ service cloud.firestore {
         && request.resource.data.status == "pending"
         && validText(request.resource.data.name, 24)
         && request.resource.data.joinCode is string
+        && request.resource.data.joinCode.matches("^[0-9]{12}$")
         && exists(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode))
         && get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.active == true
         && request.resource.data.clubId == get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.clubId
@@ -159,6 +171,9 @@ service cloud.firestore {
         && request.resource.data.status == "pending"
         && request.resource.data.uid == uid
         && request.resource.data.joinCode is string
+        && request.resource.data.joinCode.matches("^[0-9]{12}$")
+        && validText(request.resource.data.name, 24)
+        && request.resource.data.uid == uid
         && exists(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode))
         && get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.active == true
         && request.resource.data.clubId == get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.clubId
@@ -195,6 +210,7 @@ service cloud.firestore {
         && resource.data.active == true
         && request.resource.data.active == false
         && request.resource.data.claimedUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active","claimedUid","claimedAt"])
       );
       allow delete: if hasUser() && me().role == "schoolAdmin"
         && resource.data.schoolId == me().schoolId;
