@@ -109,6 +109,7 @@ const firebaseConfig = {
 };
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth(), db = firebase.firestore();
+const SCHOOL_REGISTRATION_API = ""; // Cloudflare Worker URL is added after deployment
 const googleProvider = new firebase.auth.GoogleAuthProvider();
 auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
 const $ = s => document.querySelector(s);
@@ -195,18 +196,29 @@ async function googleLogin(){
   catch(e){roleError(e);}
 }
 async function schoolAdminLogin(){
-  try{
-    sessionStorage.removeItem("clubLinkSchoolRegistration");
-    await auth.signInWithPopup(googleProvider);
-  }catch(e){roleError(e);}
+  try{sessionStorage.setItem("clubLinkSchoolRegistration","1");await auth.signInWithPopup(googleProvider);}
+  catch(e){sessionStorage.removeItem("clubLinkSchoolRegistration");roleError(e);}
 }
 $("#teacherEntry").addEventListener("click",schoolAdminLogin);
 $("#clubManagerEntry").addEventListener("click",googleLogin);
 $("#clubManagerBack").addEventListener("click",()=>showView("loginView"));
 $("#backToLogin").addEventListener("click",()=>showView("loginView"));
-$("#setupForm").addEventListener("submit",e=>{
+$("#setupForm").addEventListener("submit",async e=>{
   e.preventDefault();
-  alert("学校の新規登録機能は、安全な無料サーバー処理を組み込むまで停止しています。ログインだけで管理者権限が付くことはありません。");
+  try{
+    if(!auth.currentUser||auth.currentUser.isAnonymous)throw new Error("Googleアカウントでログインしてください。");
+    if(!SCHOOL_REGISTRATION_API)throw new Error("学校登録サーバーの接続設定がまだ完了していません。");
+    const schoolName=$("#schoolName").value.trim(),area=$("#schoolArea").value.trim(),teacherName=$("#teacherName").value.trim();
+    if(!schoolName||!teacherName)throw new Error("学校名と管理者名を入力してください。");
+    const idToken=await auth.currentUser.getIdToken(true);
+    const response=await fetch(SCHOOL_REGISTRATION_API+"/register-school",{method:"POST",headers:{"Authorization":"Bearer "+idToken,"Content-Type":"application/json"},body:JSON.stringify({schoolName,area,teacherName})});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||"学校を登録できませんでした。");
+    sessionStorage.removeItem("clubLinkSchoolRegistration");
+    profile={role:"schoolAdmin",schoolId:result.schoolId,name:result.teacherName,schoolName:result.schoolName,email:auth.currentUser.email};
+    schoolId=result.schoolId;currentRole="schoolAdmin";user={name:result.teacherName,club:result.schoolName+" 管理"};syncProfile();
+    await loadSchool();subscribeSchoolClubs();showView("teacherView");renderAdmin("overview");
+  }catch(e){roleError(e);}
 });
 $("#loginForm").addEventListener("submit",async e=>{
   e.preventDefault();
@@ -315,6 +327,11 @@ auth.onAuthStateChanged(async u=>{
   if(!u){showView("loginView");syncProfile();return;}
   try{
     if(u.isAnonymous){await loadMemberSession(u);return;}
+    if(sessionStorage.getItem("clubLinkSchoolRegistration")==="1"){
+      const existing=await db.collection("users").doc(u.uid).get();
+      if(!existing.exists){profile=null;$("#teacherName").value=u.displayName||"";$("#schoolName").value="";showView("setupView");return;}
+      sessionStorage.removeItem("clubLinkSchoolRegistration");
+    }
     await loadRole();
   }catch(e){roleError(e);}
 });
