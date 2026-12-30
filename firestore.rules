@@ -33,8 +33,7 @@ service cloud.firestore {
       return value is string && value.size() > 0 && value.size() <= maxLength;
     }
 
-    // School administrators are provisioned by the project owner in Firebase Console.
-    // Clients cannot assign or modify their own roles.
+    // Initial school administrators are provisioned by the project owner in Firebase Console.
     match /users/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow list: if false;
@@ -125,10 +124,11 @@ service cloud.firestore {
       }
     }
 
-    // A join code is validated only inside an application write. It is never readable by clients.
+    // Only point-lookups are allowed. Codes are 12-digit random values.
     match /joinCodes/{code} {
-      allow get, list: if false;
-      allow create: if signedIn() && hasUser()
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if hasUser()
         && request.resource.data.active == true
         && clubStaff(request.resource.data.clubId)
         && request.resource.data.schoolId == clubData(request.resource.data.clubId).schoolId
@@ -136,7 +136,6 @@ service cloud.firestore {
       allow update, delete: if clubStaff(resource.data.clubId);
     }
 
-    // Global applications allow a student to submit without reading private code documents.
     match /applications/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
@@ -150,9 +149,21 @@ service cloud.firestore {
         && request.resource.data.schoolId == get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.schoolId;
       allow get: if request.auth.uid == uid || clubStaff(resource.data.clubId);
       allow list: if clubStaff(resource.data.clubId);
-      allow update: if clubStaff(resource.data.clubId)
+      allow update: if (
+        clubStaff(resource.data.clubId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status","reviewedAt","reviewedBy"])
-        && request.resource.data.status in ["approved","rejected"];
+        && request.resource.data.status in ["approved","rejected"]
+      ) || (
+        request.auth.uid == uid
+        && resource.data.status == "rejected"
+        && request.resource.data.status == "pending"
+        && request.resource.data.uid == uid
+        && request.resource.data.joinCode is string
+        && exists(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode))
+        && get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.active == true
+        && request.resource.data.clubId == get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.clubId
+        && request.resource.data.schoolId == get(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.schoolId
+      );
       allow delete: if clubStaff(resource.data.clubId);
     }
 
@@ -168,20 +179,22 @@ service cloud.firestore {
     match /staffInvites/{email} {
       allow get: if signedIn() && request.auth.token.email == email;
       allow list: if false;
-      allow create, update: if hasUser()
+      allow create: if hasUser()
         && me().role == "schoolAdmin"
         && request.resource.data.schoolId == me().schoolId
         && request.resource.data.email == email
         && request.resource.data.active is bool
         && clubData(request.resource.data.clubId).schoolId == me().schoolId;
       allow update: if (
+        hasUser() && me().role == "schoolAdmin"
+        && request.resource.data.schoolId == me().schoolId
+        && request.resource.data.email == email
+        && clubData(request.resource.data.clubId).schoolId == me().schoolId
+      ) || (
         signedIn() && request.auth.token.email == email
         && resource.data.active == true
         && request.resource.data.active == false
         && request.resource.data.claimedUid == request.auth.uid
-      ) || (
-        hasUser() && me().role == "schoolAdmin"
-        && request.resource.data.schoolId == me().schoolId
       );
       allow delete: if hasUser() && me().role == "schoolAdmin"
         && resource.data.schoolId == me().schoolId;
