@@ -138,7 +138,8 @@ service cloud.firestore {
         && request.resource.data.active == true
         && clubStaff(request.resource.data.clubId)
         && request.resource.data.schoolId == clubData(request.resource.data.clubId).schoolId
-        && request.resource.data.code == code;
+        && request.resource.data.code == code
+        && code.matches("^[0-9]{12}$");
       allow update: if clubStaff(resource.data.clubId)
         && request.resource.data.clubId == resource.data.clubId
         && request.resource.data.schoolId == resource.data.schoolId
