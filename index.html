@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f7fb">
+<title>CLUB LINK | 部活動ポータル</title>
+<style>
+:root{--navy:#172b4d;--blue:#3867e8;--sky:#eaf0ff;--ink:#172033;--muted:#758198;--line:#e8edf4;--bg:#f5f7fb;--white:#fff;--green:#16866a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Noto Sans JP","Yu Gothic",sans-serif}button,input,select{font:inherit}button{cursor:pointer}.topbar{height:70px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,calc((100% - 1120px)/2));position:sticky;top:0;z-index:20}.brand{display:flex;align-items:center;gap:10px;font-weight:850;letter-spacing:.04em;color:var(--navy);font-size:19px}.brandmark{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#4779ff,#244fc9);display:grid;place-items:center;color:white;font-size:17px}.topright{display:flex;align-items:center;gap:13px}.toplabel{font-size:12px;color:var(--muted)}.avatar{width:42px;height:42px;border:2px solid #e4eaff;border-radius:50%;background:#edf2ff;color:#315bd1;font-weight:800;display:grid;place-items:center;overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}.avatar:focus{outline:3px solid #cbd8ff}.shell{max-width:1120px;margin:auto;padding:30px 22px 70px}.login-wrap{min-height:calc(100vh - 70px);display:grid;place-items:center;padding:32px 18px;background:radial-gradient(ellipse at 50% 10%,#e7edff 0,transparent 52%)}.login-card{width:min(100%,440px);background:#fff;border:1px solid var(--line);border-radius:24px;padding:34px;box-shadow:0 18px 55px #1b31500d}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--blue);text-transform:uppercase}.login-card h1{font-size:28px;line-height:1.35;margin:12px 0 8px;color:var(--navy)}.sub{font-size:13px;color:var(--muted);line-height:1.8;margin:0 0 27px}.field{display:grid;gap:8px;margin:17px 0}.field label{font-size:12px;font-weight:750;color:#46536a}.field input,.field select{width:100%;border:1px solid #dfe5ef;border-radius:12px;padding:14px 13px;background:#fbfcff;outline:none}.field input:focus,.field select:focus{border-color:#7190f5;box-shadow:0 0 0 3px #eaf0ff}.primary{border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;padding:14px 18px;width:100%;box-shadow:0 7px 16px #3867e82b}.primary:hover{background:#2d58d2}.fine{font-size:11px;line-height:1.7;color:#929bad;margin:15px 0 0}.pagehead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:10px 0 24px}.pagehead h1{font-size:28px;margin:5px 0;color:var(--navy)}.pagehead p{margin:0;color:var(--muted);font-size:13px}.welcome{background:linear-gradient(115deg,#1d3762,#315fba);border-radius:22px;padding:26px 28px;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:20px;overflow:hidden}.welcome h2{font-size:23px;margin:7px 0}.welcome p{font-size:13px;color:#dce6ff;margin:0}.welcome .date{font-size:12px;color:#c6d6ff}.welcome-mark{font-size:54px;opacity:.8}.section-title{display:flex;align-items:center;justify-content:space-between;margin:28px 0 14px}.section-title h2{font-size:17px;margin:0;color:var(--navy)}.text-btn{border:0;background:none;color:var(--blue);font-size:12px;font-weight:750}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.card{background:#fff;border:1px solid var(--line);border-radius:17px;padding:18px}.club-card{display:flex;align-items:center;gap:14px}.club-icon{width:48px;height:48px;border-radius:15px;background:#edf2ff;display:grid;place-items:center;font-size:23px}.club-card h3{font-size:15px;margin:0 0 5px}.club-card p{font-size:12px;color:var(--muted);margin:0}.pill{font-size:10px;font-weight:750;padding:5px 9px;border-radius:20px;background:#eaf7f2;color:var(--green);white-space:nowrap}.notice{display:flex;gap:13px;align-items:flex-start}.notice-dot{width:9px;height:9px;border-radius:50%;background:#4779ff;margin-top:5px;flex:none}.notice h3{font-size:13px;margin:0 0 5px}.notice p{font-size:12px;color:var(--muted);margin:0;line-height:1.7}.notice time{font-size:10px;color:#9aa4b5}.notice-list{display:grid;gap:0}.notice-list .notice{padding:16px 0;border-bottom:1px solid var(--line)}.notice-list .notice:last-child{border:0}.event{display:flex;gap:14px;align-items:center}.event-date{width:52px;height:56px;border-radius:12px;background:#f0f3ff;color:#315bd1;display:grid;place-items:center;align-content:center}.event-date b{font-size:19px}.event-date span{font-size:10px}.event h3{font-size:13px;margin:0 0 5px}.event p{font-size:11px;color:var(--muted);margin:0}.nav{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}.nav button{border:1px solid var(--line);background:#fff;border-radius:11px;padding:10px 14px;color:#5d6980;font-size:12px;font-weight:700}.nav button.active{background:#eaf0ff;border-color:#d9e3ff;color:#315bd1}.empty{padding:30px;text-align:center;color:var(--muted);font-size:13px}.profile-panel{position:fixed;inset:0;z-index:40;background:#101a2b55;display:none;justify-content:flex-end}.profile-panel.open{display:flex}.profile{background:#fff;width:min(360px,90vw);height:100%;padding:25px;box-shadow:-12px 0 35px #101a2b18}.profile-head{display:flex;justify-content:space-between;align-items:center}.profile-head h2{font-size:18px;margin:0}.close{border:0;background:#f1f4f9;width:34px;height:34px;border-radius:50%;font-size:19px}.profile-user{text-align:center;padding:28px 0 22px;border-bottom:1px solid var(--line)}.profile-user .avatar{width:68px;height:68px;margin:0 auto 12px;font-size:22px}.profile-user h3{margin:0 0 5px;font-size:17px}.profile-user p{margin:0;color:var(--muted);font-size:12px}.profile-actions{display:grid;gap:8px;margin-top:18px}.profile-actions button{border:0;background:#f6f8fc;border-radius:11px;text-align:left;padding:14px;color:#35445d;font-size:13px}.profile-actions button.danger{color:#b64a4a}.hidden{display:none!important}.footer{text-align:center;color:#a2aaba;font-size:10px;margin-top:45px}
+@media(max-width:650px){.topbar{height:62px;padding:0 16px}.shell{padding:22px 15px 55px}.login-wrap{min-height:calc(100vh - 62px)}.login-card{padding:27px 22px}.login-card h1{font-size:25px}.welcome{padding:22px;border-radius:18px}.welcome h2{font-size:20px}.welcome-mark{font-size:42px}.grid{grid-template-columns:1fr}.pagehead h1{font-size:24px}.toplabel{display:none}.nav{flex-wrap:nowrap;overflow:auto;padding-bottom:5px}.nav button{white-space:nowrap}}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <div class="brand"><span class="brandmark">C</span><span>CLUB LINK</span></div>
+ <div class="topright"><span class="toplabel" id="headerLabel">部活動ポータル</span><button class="avatar" id="avatarButton" aria-label="マイページを開く">?</button></div>
+</header>
+<main id="loginView" class="login-wrap">
+ <form class="login-card" id="loginForm">
+  <div class="eyebrow">WELCOME TO CLUB LINK</div>
+  <h1>部活動を、もっと<br>つながる場所に。</h1>
+  <p class="sub">学校の部活動のお知らせや予定を、ここから確認できます。</p>
+  <div class="field"><label for="userName">名前</label><input id="userName" maxlength="24" placeholder="名前を入力してください" required></div>
+  <div class="field"><label for="clubSelect">参加している部活動</label><select id="clubSelect"><option value="吹奏楽部">吹奏楽部</option><option value="野球部">野球部</option><option value="サッカー部">サッカー部</option><option value="バスケットボール部">バスケットボール部</option><option value="陸上部">陸上部</option><option value="美術部">美術部</option><option value="その他">その他</option></select></div>
+  <button class="primary" type="submit">ログインしてはじめる　→</button>
+  <p class="fine">※現在は画面確認用の仮ログインです。入力した情報はこのブラウザ内だけで扱い、Firebase連携・アカウント保存はまだ行いません。</p>
+ </form>
+</main>
+<main id="appView" class="shell hidden">
+ <div class="nav" id="nav">
+  <button class="active" data-page="home">ホーム</button><button data-page="notices">お知らせ</button><button data-page="schedule">練習日程</button><button data-page="events">大会・イベント</button><button data-page="clubs">部活動一覧</button>
+ </div>
+ <section id="pageContent"></section>
+ <div class="footer">CLUB LINK · 部活動をつなぐ</div>
+</main>
+<aside class="profile-panel" id="profilePanel">
+ <div class="profile">
+  <div class="profile-head"><h2>マイページ</h2><button class="close" id="closeProfile">×</button></div>
+  <div class="profile-user"><div class="avatar" id="profileAvatar">?</div><h3 id="profileName">ゲスト</h3><p id="profileClub">未ログイン</p></div>
+  <div class="profile-actions">
+   <button id="editProfile">プロフィールを編集</button>
+   <button id="myActivity">参加中の部活動</button>
+   <button id="logout" class="danger">ログアウト</button>
+  </div>
+  <p class="fine">プロフィールとログイン状態は現在デモ表示です。Firebase連携後にアカウント機能を追加します。</p>
+ </div>
+</aside>
+<script>
+const $=s=>document.querySelector(s);let user={name:"",club:""};
+const iconFor=club=>club==="吹奏楽部"?"🎺":club==="野球部"?"⚾":club==="サッカー部"?"⚽":club==="バスケットボール部"?"🏀":club==="陸上部"?"🏃":club==="美術部"?"🎨":"🏫";
+function syncProfile(){const initial=user.name?user.name.trim().charAt(0):"?";$("#avatarButton").textContent=initial;$("#profileAvatar").textContent=initial;$("#profileName").textContent=user.name||"ゲスト";$("#profileClub").textContent=user.club||"未ログイン";$("#headerLabel").textContent=user.name?user.club+" · "+user.name:"部活動ポータル"}
+$("#avatarButton").addEventListener("click",()=>$("#profilePanel").classList.add("open"));$("#closeProfile").addEventListener("click",()=>$("#profilePanel").classList.remove("open"));$("#profilePanel").addEventListener("click",e=>{if(e.target===$("#profilePanel"))$("#profilePanel").classList.remove("open")});
+$("#loginForm").addEventListener("submit",e=>{e.preventDefault();user.name=$("#userName").value.trim();user.club=$("#clubSelect").value;if(!user.name)return;syncProfile();$("#loginView").classList.add("hidden");$("#appView").classList.remove("hidden");render("home")});
+$("#logout").addEventListener("click",()=>{user={name:"",club:""};syncProfile();$("#profilePanel").classList.remove("open");$("#appView").classList.add("hidden");$("#loginView").classList.remove("hidden")});
+$("#editProfile").addEventListener("click",()=>{const n=prompt("表示する名前",user.name);if(n&&n.trim()){user.name=n.trim();syncProfile()}});
+$("#myActivity").addEventListener("click",()=>{$("#profilePanel").classList.remove("open");render("clubs")});
+$("#nav").addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(!b)return;render(b.dataset.page)});
+function render(page){document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const c=$("#pageContent");
+const title={home:"ホーム",notices:"お知らせ",schedule:"練習日程",events:"大会・イベント",clubs:"部活動一覧"}[page];
+let html='<div class="pagehead"><div><div class="eyebrow">CLUB LINK / '+title.toUpperCase()+'</div><h1>'+title+'</h1><p>部活動に関する情報をまとめてチェック。</p></div></div>';
+if(page==="home")html+=`
+<div class="welcome"><div><div class="date">MY CLUB · YOUR COMMUNITY</div><h2>${user.name}さん、おかえりなさい。</h2><p>${user.club}の最新情報を確認しましょう。</p></div><div class="welcome-mark">${iconFor(user.club)}</div></div>
+<div class="section-title"><h2>参加している部活動</h2><button class="text-btn" data-jump="clubs">一覧を見る →</button></div>
+<div class="grid"><div class="card club-card"><div class="club-icon">${iconFor(user.club)}</div><div><h3>${user.club}</h3><p>あなたが参加している部活動</p></div><span class="pill">参加中</span></div><div class="card club-card"><div class="club-icon">📌</div><div><h3>連絡・予定を確認</h3><p>大切なお知らせを見逃さない</p></div></div></div>
+<div class="section-title"><h2>最新のお知らせ</h2><button class="text-btn" data-jump="notices">すべて見る →</button></div>
+<div class="card notice-list"><div class="notice"><span class="notice-dot"></span><div><h3>CLUB LINKへようこそ！</h3><p>ここに顧問の先生からのお知らせが表示されます。</p><time>サンプルのお知らせ</time></div></div><div class="notice"><span class="notice-dot"></span><div><h3>予定をチェックしよう</h3><p>練習日程や大会情報をこのページで確認できます。</p><time>ご案内</time></div></div></div>
+<div class="section-title"><h2>これからの予定</h2><button class="text-btn" data-jump="schedule">日程を見る →</button></div><div class="card event"><div class="event-date"><b>--</b><span>日付未設定</span></div><div><h3>予定はまだ登録されていません</h3><p>予定が登録されるとここに表示されます。</p></div></div>`;
+if(page==="notices")html+='<div class="card notice-list"><div class="notice"><span class="notice-dot"></span><div><h3>CLUB LINKへようこそ！</h3><p>顧問の先生からのお知らせがここに表示されます。Firebase連携後は最新情報が共有されます。</p><time>サンプル</time></div></div><div class="empty">新しいお知らせはありません。</div></div>';
+if(page==="schedule")html+='<div class="card"><div class="empty">練習日程はまだ登録されていません。<br>顧問・管理者が予定を登録すると、ここにカレンダー形式で表示されます。</div></div>';
+if(page==="events")html+='<div class="card"><div class="empty">大会・コンクール・イベント情報はまだ登録されていません。</div></div>';
+if(page==="clubs")html+='<div class="grid">'+["吹奏楽部","野球部","サッカー部","バスケットボール部","陸上部","美術部","その他"].map(x=>'<div class="card club-card"><div class="club-icon">'+iconFor(x)+'</div><div><h3>'+x+'</h3><p>'+(x===user.club?"あなたが参加中":"部活動")+'</p></div>'+(x===user.club?'<span class="pill">参加中</span>':'')+'</div>').join("")+'</div>';
+c.innerHTML=html;c.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>render(b.dataset.jump)))}
+syncProfile();
+</script>
+</body></html>
