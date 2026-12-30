@@ -110,7 +110,7 @@ const firebaseConfig = {
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth(), db = firebase.firestore();
 const googleProvider = new firebase.auth.GoogleAuthProvider();
-auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
+const authPersistenceReady = auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
 const $ = s => document.querySelector(s);
 let user={name:"",club:""}, school=null, clubManager=null, profile=null, schoolId=null, activeClubId=null;
 let schoolClubs=[], clubRecords=[], forumPosts=[], clubJoinRequests=[], clubMembers=[], clubAccessCodes={};
@@ -197,11 +197,11 @@ async function checkStaffInvite(u){
   await loadRole();
 }
 async function googleLogin(){
-  try{sessionStorage.removeItem("clubLinkSchoolRegistration");await auth.signInWithPopup(googleProvider);}
+  try{await authPersistenceReady;sessionStorage.removeItem("clubLinkSchoolRegistration");await auth.signInWithPopup(googleProvider);}
   catch(e){roleError(e);}
 }
 async function schoolAdminLogin(){
-  try{schoolRegistrationRequested=true;sessionStorage.setItem("clubLinkSchoolRegistration","1");await auth.signInWithPopup(googleProvider);const u=auth.currentUser;if(!u)throw new Error("Googleログイン状態を確認できません。");const existing=await db.collection("users").doc(u.uid).get();if(!existing.exists){profile=null;$("#teacherName").value=u.displayName||"";$("#schoolName").value="";$("#googleAuthStatus").textContent="Googleアカウントで本人確認しました。学校情報を入力してください。";showView("setupView");}else{schoolRegistrationRequested=false;sessionStorage.removeItem("clubLinkSchoolRegistration");await loadRole();}}
+  try{await authPersistenceReady;schoolRegistrationRequested=true;sessionStorage.setItem("clubLinkSchoolRegistration","1");await auth.signInWithPopup(googleProvider);const u=auth.currentUser;if(!u)throw new Error("Googleログイン状態を確認できません。");const existing=await db.collection("users").doc(u.uid).get();if(!existing.exists){profile=null;$("#teacherName").value=u.displayName||"";$("#schoolName").value="";$("#googleAuthStatus").textContent="Googleアカウントで本人確認しました。学校情報を入力してください。";showView("setupView");}else{schoolRegistrationRequested=false;sessionStorage.removeItem("clubLinkSchoolRegistration");await loadRole();}}
   catch(e){schoolRegistrationRequested=false;sessionStorage.removeItem("clubLinkSchoolRegistration");roleError(e);}
 }
 $("#teacherEntry").addEventListener("click",schoolAdminLogin);
