@@ -97,6 +97,7 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
 <script>
 const firebaseConfig = {
   apiKey: "AIzaSyCiL3P7WkH5ApIrw0A_HUZ_Oa4VJWSLemM",
@@ -109,6 +110,7 @@ const firebaseConfig = {
 };
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth(), db = firebase.firestore();
+const functions = firebase.app().functions("us-central1");
 const googleProvider = new firebase.auth.GoogleAuthProvider();
 auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
 const $ = s => document.querySelector(s);
@@ -191,20 +193,29 @@ async function checkStaffInvite(u){
   await loadRole();
 }
 async function googleLogin(){
-  try{await auth.signInWithPopup(googleProvider);}
+  try{sessionStorage.removeItem("clubLinkSchoolRegistration");await auth.signInWithPopup(googleProvider);}
   catch(e){roleError(e);}
 }
-$("#teacherEntry").addEventListener("click",googleLogin);
+async function schoolAdminLogin(){
+  try{sessionStorage.setItem("clubLinkSchoolRegistration","1");await auth.signInWithPopup(googleProvider);}
+  catch(e){sessionStorage.removeItem("clubLinkSchoolRegistration");roleError(e);}
+}
+$("#teacherEntry").addEventListener("click",schoolAdminLogin);
 $("#clubManagerEntry").addEventListener("click",googleLogin);
 $("#clubManagerBack").addEventListener("click",()=>showView("loginView"));
 $("#backToLogin").addEventListener("click",()=>showView("loginView"));
 $("#setupForm").addEventListener("submit",async e=>{
   e.preventDefault();
   try{
-    if(!auth.currentUser||!profile||profile.role!=="schoolAdmin")throw new Error("学校管理者として登録されたGoogleアカウントでログインしてください。");
+    if(!auth.currentUser||auth.currentUser.isAnonymous)throw new Error("Googleアカウントでログインしてください。");
     const name=$("#schoolName").value.trim(),area=$("#schoolArea").value.trim(),teacher=$("#teacherName").value.trim();
     if(!name||!teacher)throw new Error("学校名と管理者名を入力してください。");
-    await db.collection("schools").doc(schoolId).set({schoolId,name,area,teacher,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    const registerSchool=functions.httpsCallable("registerSchool");
+    const result=await registerSchool({schoolName:name,area,teacherName:teacher});
+    sessionStorage.removeItem("clubLinkSchoolRegistration");
+    schoolId=result.data.schoolId;
+    profile={role:"schoolAdmin",schoolId,name:teacher,schoolName:name,email:auth.currentUser.email};
+    currentRole="schoolAdmin";user={name:teacher,club:name+" 管理"};syncProfile();
     await loadSchool();subscribeSchoolClubs();showView("teacherView");renderAdmin("overview");
   }catch(e){roleError(e);}
 });
@@ -313,7 +324,15 @@ function subscribeSchoolClubs(){
 }
 auth.onAuthStateChanged(async u=>{
   if(!u){showView("loginView");syncProfile();return;}
-  try{if(u.isAnonymous){await loadMemberSession(u);return;}await loadRole();}catch(e){roleError(e);}
+  try{
+    if(u.isAnonymous){await loadMemberSession(u);return;}
+    if(sessionStorage.getItem("clubLinkSchoolRegistration")==="1"){
+      const existing=await db.collection("users").doc(u.uid).get();
+      if(!existing.exists){profile=null;$("#teacherName").value=u.displayName||"";$("#schoolName").value="";showView("setupView");return;}
+      sessionStorage.removeItem("clubLinkSchoolRegistration");
+    }
+    await loadRole();
+  }catch(e){roleError(e);}
 });
 
 </script>
