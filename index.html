@@ -38,7 +38,7 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
   <div class="field"><label for="userName">名前</label><input id="userName" maxlength="24" placeholder="名前を入力してください" required></div>
   <div class="field"><label for="clubJoinCode">部活動の参加コード</label><input id="clubJoinCode" inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]{12}" placeholder="顧問から受け取った12桁のコード" required></div><p class="fine">参加コードから学校・部活動を確認し、顧問に参加申請を送ります。</p>
   <button class="primary" type="submit">ログインしてはじめる　→</button>
-  <p class="fine">部員ログインと部活動管理者の本人確認・権限設定は次の工程で接続します。</p><button class="teacher-link" type="button" id="clubManagerEntry">部活動管理者ログインはこちら →</button><button class="teacher-link" type="button" id="teacherEntry">学校管理者・学校登録はこちら →</button>
+  <p class="fine">部員は参加コードで申請できます。顧問は学校管理者からの招待が必要です。</p><button class="teacher-link" type="button" id="clubManagerEntry">部活動管理者ログインはこちら →</button><button class="teacher-link" type="button" id="teacherEntry">学校管理者・学校登録はこちら →</button>
  </form>
 </main>
 <main id="appView" class="shell hidden">
@@ -75,7 +75,7 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
   <div class="field"><label for="teacherRole">担当区分</label><select id="teacherRole"><option>学校管理者</option><option>部活動担当教員</option></select></div>
   <button class="primary" type="submit">学校を作成して管理画面へ →</button>
   <button class="teacher-link" type="button" id="backToLogin">← 部員ログインに戻る</button>
-  <p class="fine">Googleアカウントで本人確認済みです。学校情報のFirestore保存と管理者権限の設定は次の工程で接続します。</p>
+  <p class="fine">学校管理者権限は事前に登録されたGoogleアカウントのみ有効です。</p>
  </form>
 </main>
 <main id="teacherView" class="shell hidden">
@@ -92,7 +92,7 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
    <button id="myActivity">所属部活動を確認</button>
    <button id="logout" class="danger">ログアウト</button>
   </div>
-  <p class="fine">プロフィールとログイン状態は現在デモ表示です。Firebase連携後にアカウント機能を追加します。</p>
+  <p class="fine">ログイン状態と所属情報はFirebaseで管理されます。</p>
  </div>
 </aside>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
