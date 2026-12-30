@@ -35,6 +35,25 @@
  <section id="pageContent"></section>
  <div class="footer">CLUB LINK · 部活動をつなぐ</div>
 </main>
+<main id="setupView" class="setup-wrap hidden">
+ <form class="setup-card" id="setupForm">
+  <div class="eyebrow">SCHOOL INITIAL SETUP</div><h1>学校を登録する</h1>
+  <p class="sub">CLUB LINKを利用する学校の基本情報と、最初の学校管理者を登録します。</p>
+  <div class="step"><span class="on"></span><span class="on"></span><span></span></div>
+  <div class="field"><label for="schoolName">学校名 *</label><input id="schoolName" maxlength="60" placeholder="例：〇〇中学校" required></div>
+  <div class="field"><label for="schoolArea">所在地（市区町村まで・任意）</label><input id="schoolArea" maxlength="50" placeholder="例：岩手県一関市"></div>
+  <div class="field"><label for="teacherName">学校管理者の表示名 *</label><input id="teacherName" maxlength="24" placeholder="例：山田先生" required></div>
+  <div class="field"><label for="teacherRole">担当区分</label><select id="teacherRole"><option>学校管理者</option><option>部活動担当教員</option></select></div>
+  <button class="primary" type="submit">学校を作成して管理画面へ →</button>
+  <button class="teacher-link" type="button" id="backToLogin">← 部員ログインに戻る</button>
+  <p class="fine">※現在は操作イメージを確認するための仮登録です。学校の作成・権限管理・本人確認はFirebase連携後に実装します。</p>
+ </form>
+</main>
+<main id="teacherView" class="shell hidden">
+ <div class="dash-head"><div class="eyebrow" style="color:#cbd9ff">SCHOOL MANAGEMENT</div><h1 id="dashSchool">学校管理ダッシュボード</h1><p id="dashWelcome">学校全体の部活動を管理します。</p></div>
+ <div class="dash-nav" id="dashNav"><button class="active" data-admin="overview">概要</button><button data-admin="clubs">部活動管理</button><button data-admin="notices">お知らせ</button><button data-admin="schedule">練習日程</button><button data-admin="events">大会・イベント</button><button data-admin="staff">先生・顧問</button></div>
+ <section id="dashboardContent"></section><div class="footer">CLUB LINK · SCHOOL ADMIN</div>
+</main>
 <aside class="profile-panel" id="profilePanel">
  <div class="profile">
   <div class="profile-head"><h2>マイページ</h2><button class="close" id="closeProfile">×</button></div>
