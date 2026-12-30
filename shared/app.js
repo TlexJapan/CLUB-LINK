@@ -35,7 +35,7 @@ applyTheme(localStorage.getItem("clubLinkTheme")==="dark"?"dark":"light");
 $("#themeToggle")?.addEventListener("click",()=>applyTheme(document.body.classList.contains("dark-theme")?"light":"dark"));
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function iconFor(club){return ({"吹奏楽部":"🎺","野球部":"⚾","サッカー部":"⚽","バスケットボール部":"🏀","陸上部":"🏃","美術部":"🎨"}[club]||"🏫");}
-function roleError(e){console.error("CLUB LINK stage:",clubLinkStage,e);alert("失敗した処理："+clubLinkStage+"\\n"+"処理に失敗しました。権限または入力内容を確認してください。\n"+(e.message||e));}
+function roleError(e){console.error("CLUB LINK stage:",clubLinkStage,e);alert("失敗した処理："+clubLinkStage+"\n"+"処理に失敗しました。権限または入力内容を確認してください。\n"+(e.message||e));}
 function col(clubId,name){return db.collection("clubs").doc(clubId).collection(name);}
 function stopData(){dataUnsubs.forEach(fn=>fn());dataUnsubs=[];}
 function listenClub(clubId){
@@ -130,19 +130,42 @@ $("#setupForm")?.addEventListener("submit",async e=>{
         const schoolName=$("#schoolName").value.trim(),area=$("#schoolArea").value.trim(),teacherName=$("#teacherName").value.trim();
     if(!schoolName||!teacherName)throw new Error("学校名と管理者名を入力してください。");
     const uid=auth.currentUser.uid;
-    const newSchoolRef=db.collection("schools").doc();
-    const schoolData={schoolId:newSchoolRef.id,name:schoolName,area,teacher:teacherName,email:auth.currentUser.email||"",createdBy:uid,adminUid:uid,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
-    const userData={role:"schoolAdmin",schoolId:newSchoolRef.id,name:teacherName,schoolName,email:auth.currentUser.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()};
-    clubLinkStage="学校・管理者アカウントの作成";
-    const batch=db.batch();
-    batch.set(newSchoolRef,schoolData);
-    batch.set(db.collection("users").doc(uid),userData);
-    clubLinkStage="学校・管理者アカウントの保存";
-    await batch.commit();
+    let targetSchoolId="", schoolData, userData;
+    // 既存の学校管理者プロフィールがある場合は、欠けている学校ドキュメントだけを復旧する。
+    // users/{uid} は更新せず、登録済みの schoolId / schoolName をそのまま使う。
+    if(profile&&profile.role==="schoolAdmin"&&profile.schoolId){
+      targetSchoolId=profile.schoolId;
+      const schoolRef=db.collection("schools").doc(targetSchoolId);
+      const existingSchool=await schoolRef.get();
+      if(existingSchool.exists){
+        clubLinkStage="登録済み学校情報の確認";
+        await loadRole();
+        return;
+      }
+      const registeredName=profile.schoolName;
+      if(!registeredName||!profile.email||profile.email!==auth.currentUser.email){
+        throw new Error("既存の管理者情報とGoogleアカウント情報が一致しないため、学校情報を復旧できません。");
+      }
+      schoolData={schoolId:targetSchoolId,name:registeredName,area,teacher:profile.name||teacherName,email:auth.currentUser.email,createdBy:uid,adminUid:uid,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+      clubLinkStage="既存学校情報の復旧";
+      await schoolRef.set(schoolData);
+      userData=profile;
+    }else{
+      const newSchoolRef=db.collection("schools").doc();
+      targetSchoolId=newSchoolRef.id;
+      schoolData={schoolId:targetSchoolId,name:schoolName,area,teacher:teacherName,email:auth.currentUser.email||"",createdBy:uid,adminUid:uid,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+      userData={role:"schoolAdmin",schoolId:targetSchoolId,name:teacherName,schoolName,email:auth.currentUser.email||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+      clubLinkStage="学校・管理者アカウントの作成";
+      const batch=db.batch();
+      batch.set(newSchoolRef,schoolData);
+      batch.set(db.collection("users").doc(uid),userData);
+      clubLinkStage="学校・管理者アカウントの保存";
+      await batch.commit();
+    }
     clubLinkStage="登録後の学校情報読み込み";
     sessionStorage.removeItem("clubLinkSchoolRegistration");
     profile=userData;
-    schoolId=newSchoolRef.id;currentRole="schoolAdmin";user={name:teacherName,club:schoolName+" 管理"};syncProfile();
+    schoolId=targetSchoolId;currentRole="schoolAdmin";user={name:profile.name||teacherName,club:(profile.schoolName||schoolData.name)+" 管理"};syncProfile();
     await loadSchool();subscribeSchoolClubs();showView("teacherView");renderAdmin("overview");
   }catch(e){roleError(e);}
 });
