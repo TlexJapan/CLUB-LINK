@@ -109,109 +109,201 @@ const firebaseConfig = {
   measurementId: "G-MSDBX7RQ5F"
 };
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-const auth = firebase.auth();
-const db = firebase.firestore();
+const auth = firebase.auth(), db = firebase.firestore();
 const googleProvider = new firebase.auth.GoogleAuthProvider();
-auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(error=>console.error("Auth persistence:",error));
-const $=s=>document.querySelector(s);
-let user={name:"",club:""},school=null,clubManager=null;
-let forumPosts=[],clubJoinRequests=[],clubMembers=[],clubAccessCodes={};
-let schoolClubs=["吹奏楽部","野球部","サッカー部","バスケットボール部","陸上部","美術部"];
-function readStored(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback;}catch(e){return fallback;}}
-function saveData(){try{localStorage.setItem("clubLinkData",JSON.stringify({forumPosts,clubJoinRequests,clubMembers,clubAccessCodes,schoolClubs,school}));}catch(e){}}
-function saveSession(role){try{localStorage.setItem("clubLinkSession",JSON.stringify({role,user,school,clubManager}));}catch(e){}}
-function clearSession(){try{localStorage.removeItem("clubLinkSession");}catch(e){}}
-const storedData=readStored("clubLinkData",{});
-forumPosts=storedData.forumPosts||[];clubJoinRequests=storedData.clubJoinRequests||[];clubMembers=storedData.clubMembers||[];clubAccessCodes=storedData.clubAccessCodes||{};schoolClubs=storedData.schoolClubs||schoolClubs;school=storedData.school||null;
-const iconFor=club=>({"吹奏楽部":"🎺","野球部":"⚾","サッカー部":"⚽","バスケットボール部":"🏀","陸上部":"🏃","美術部":"🎨"}[club]||"🏫");
-function applyTheme(theme){document.body.classList.toggle("dark-theme",theme==="dark");const b=$("#themeToggle");if(b){b.textContent=theme==="dark"?"☀ ライト":"🌙 ダーク";b.setAttribute("aria-label",theme==="dark"?"ライトテーマに切り替える":"ダークテーマに切り替える");}try{localStorage.setItem("clubLinkTheme",theme);}catch(e){}}
-const savedTheme=(()=>{try{return localStorage.getItem("clubLinkTheme");}catch(e){return null;}})();
-applyTheme(savedTheme==="dark"?"dark":"light");
-$("#themeToggle").addEventListener("click",()=>applyTheme(document.body.classList.contains("dark-theme")?"light":"dark"));
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
+const $ = s => document.querySelector(s);
+let user={name:"",club:""}, school=null, clubManager=null, profile=null, schoolId=null, activeClubId=null;
+let schoolClubs=[], clubRecords=[], forumPosts=[], clubJoinRequests=[], clubMembers=[], clubAccessCodes={};
+let activeUnsubs=[], dataUnsubs=[], currentRole=null, currentPage="home";
+
 function showView(id){["loginView","clubLoginView","clubManagerView","setupView","teacherView","appView"].forEach(x=>{const el=$("#"+x);if(el)el.classList.toggle("hidden",x!==id);});}
+function clearListeners(){activeUnsubs.concat(dataUnsubs).forEach(fn=>{try{fn();}catch(e){}});activeUnsubs=[];dataUnsubs=[];}
 function syncProfile(){const initial=user.name?user.name.trim().charAt(0):"?";$("#avatarButton").textContent=initial;$("#profileAvatar").textContent=initial;$("#profileName").textContent=user.name||"ゲスト";$("#profileClub").textContent=user.club||"未ログイン";$("#headerLabel").textContent=user.name?user.club+" · "+user.name:"部活動ポータル";}
-$("#teacherEntry").addEventListener("click",async()=>{
-  try {
-    const result=await auth.signInWithPopup(googleProvider);
-    window.clubLinkGoogleUser=result.user;
-    showView("setupView");
-    const name=$("#teacherName");
-    if(name&&!name.value) name.value=result.user.displayName||"";
-    const note=$("#googleAuthStatus");
-    if(note) note.textContent="Googleログイン済み："+(result.user.email||"");
-  } catch(error) {
-    alert("Googleログインに失敗しました。"+(error.code==="auth/unauthorized-domain"?" Firebaseの承認済みドメインに tlexjapan.github.io を追加してください。":error.message));
+function applyTheme(theme){document.body.classList.toggle("dark-theme",theme==="dark");const b=$("#themeToggle");if(b){b.textContent=theme==="dark"?"☀ ライト":"🌙 ダーク";b.setAttribute("aria-label",theme==="dark"?"ライトテーマに切り替える":"ダークテーマに切り替える");}localStorage.setItem("clubLinkTheme",theme);}
+applyTheme(localStorage.getItem("clubLinkTheme")==="dark"?"dark":"light");
+$("#themeToggle").addEventListener("click",()=>applyTheme(document.body.classList.contains("dark-theme")?"light":"dark"));
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function iconFor(club){return ({"吹奏楽部":"🎺","野球部":"⚾","サッカー部":"⚽","バスケットボール部":"🏀","陸上部":"🏃","美術部":"🎨"}[club]||"🏫");}
+function roleError(e){console.error(e);alert("処理に失敗しました。権限または入力内容を確認してください。\n"+(e.message||e));}
+function col(clubId,name){return db.collection("clubs").doc(clubId).collection(name);}
+function stopData(){dataUnsubs.forEach(fn=>fn());dataUnsubs=[];}
+function listenClub(clubId){
+  stopData();
+  ["notices","schedules","events","forumPosts"].forEach(type=>{
+    const unsub=col(clubId,type).orderBy("createdAt","desc").limit(100).onSnapshot(snap=>{
+      const rows=snap.docs.map(d=>({id:d.id,...d.data()}));
+      if(type==="notices")window.clubNotices=rows;
+      if(type==="schedules")window.clubSchedules=rows;
+      if(type==="events")window.clubEvents=rows;
+      if(type==="forumPosts"){forumPosts=rows;}
+      if(currentRole==="member"&&currentPage)render(currentPage);
+      if(currentRole==="advisor")renderClubAdmin(window.clubAdminPage||"overview");
+      if(currentRole==="schoolAdmin")renderAdmin(window.schoolAdminPage||"overview");
+    },roleError);
+    dataUnsubs.push(unsub);
+  });
+}
+function listenClubManagement(clubId){
+  stopData();
+  const subs=[
+    ["applications",snap=>{clubJoinRequests=snap.docs.map(d=>({id:d.id,...d.data()}));if(currentRole==="advisor")renderClubAdmin("members");}],
+    ["members",snap=>{clubMembers=snap.docs.map(d=>({id:d.id,...d.data()}));if(currentRole==="advisor")renderClubAdmin("members");}]
+  ];
+  subs.forEach(([name,cb])=>dataUnsubs.push(col(clubId,name).orderBy("createdAt","desc").onSnapshot(cb,roleError)));
+}
+async function loadSchool(){
+  const snap=await db.collection("schools").doc(schoolId).get();
+  if(!snap.exists){showView("setupView");$("#googleAuthStatus").textContent="管理者アカウントを確認しました。学校情報を登録してください。";return false;}
+  school={id:snap.id,...snap.data()};
+  $("#dashSchool").textContent=school.name+" 管理ダッシュボード";
+  $("#dashWelcome").textContent=(profile.name||user.name)+" さん｜学校全体の管理"+(school.area?" · "+school.area:"");
+  const clubs=await db.collection("clubs").where("schoolId","==",schoolId).get();
+  clubRecords=clubs.docs.map(d=>({id:d.id,...d.data()}));schoolClubs=clubRecords.map(c=>c.name);
+  return true;
+}
+async function loadRole(){
+  const u=auth.currentUser;
+  if(!u)return;
+  const snap=await db.collection("users").doc(u.uid).get();
+  if(!snap.exists){await checkStaffInvite(u);return;}
+  profile=snap.data();currentRole=profile.role;
+  user={name:profile.name||u.displayName||"ユーザー",club:profile.role==="schoolAdmin"?(profile.schoolName||"学校管理"):(profile.clubName||"部活動管理")};
+  syncProfile();
+  if(profile.role==="schoolAdmin"){
+    schoolId=profile.schoolId;
+    if(!schoolId)throw new Error("管理者アカウントにschoolIdが設定されていません。");
+    if(await loadSchool()){showView("teacherView");subscribeSchoolClubs();}
+  }else if(profile.role==="advisor"){
+    schoolId=profile.schoolId;activeClubId=profile.clubId;
+    const c=await db.collection("clubs").doc(activeClubId).get();
+    if(!c.exists)throw new Error("担当部活動が見つかりません。");
+    clubManager={name:user.name,club:c.data().name};user.club=clubManager.club+" 管理";syncProfile();
+    $("#clubManagerTitle").textContent=clubManager.club+" 管理";$("#clubManagerWelcome").textContent=user.name+" さん｜担当部活動";
+    showView("clubManagerView");listenClub(activeClubId);listenClubManagement(activeClubId);renderClubAdmin("overview");
+  }else throw new Error("アカウントの権限が正しくありません。");
+}
+async function checkStaffInvite(u){
+  if(!u.email||u.isAnonymous){alert("このアカウントには管理権限がありません。顧問は学校管理者から招待を受けてください。");await auth.signOut();return;}
+  const inv=await db.collection("staffInvites").doc(u.email).get();
+  if(!inv.exists||!inv.data().active){alert("招待が見つかりません。学校管理者に登録を依頼してください。");await auth.signOut();return;}
+  const d=inv.data();
+  await db.collection("users").doc(u.uid).set({role:"advisor",schoolId:d.schoolId,clubId:d.clubId,email:u.email,name:u.displayName||d.name||"顧問",clubName:d.clubName||"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  await db.collection("staffInvites").doc(u.email).update({active:false,claimedUid:u.uid,claimedAt:firebase.firestore.FieldValue.serverTimestamp()});
+  await loadRole();
+}
+async function googleLogin(){
+  try{if(!auth.currentUser)await auth.signInWithPopup(googleProvider);await loadRole();}
+  catch(e){roleError(e);}
+}
+$("#teacherEntry").addEventListener("click",googleLogin);
+$("#clubManagerEntry").addEventListener("click",googleLogin);
+$("#clubManagerBack").addEventListener("click",()=>showView("loginView"));
+$("#backToLogin").addEventListener("click",()=>showView("loginView"));
+$("#setupForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{
+    if(!auth.currentUser||!profile||profile.role!=="schoolAdmin")throw new Error("学校管理者として登録されたGoogleアカウントでログインしてください。");
+    const name=$("#schoolName").value.trim(),area=$("#schoolArea").value.trim(),teacher=$("#teacherName").value.trim();
+    if(!name||!teacher)throw new Error("学校名と管理者名を入力してください。");
+    await db.collection("schools").doc(schoolId).set({schoolId,name,area,teacher,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    await loadSchool();showView("teacherView");renderAdmin("overview");
+  }catch(e){roleError(e);}
+});
+$("#loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const name=$("#userName").value.trim(),code=$("#clubJoinCode").value.trim();
+  if(!name||!/^\d{6}$/.test(code)){alert("名前と6桁の参加コードを入力してください。");return;}
+  try{
+    if(!auth.currentUser||!auth.currentUser.isAnonymous)await auth.signInAnonymously();
+    const u=auth.currentUser;
+    const found=await db.collectionGroup("members").where("uid","==",u.uid).limit(1).get();
+    if(!found.empty){
+      const doc=found.docs[0],clubId=doc.ref.parent.parent.id,clubSnap=await db.collection("clubs").doc(clubId).get();
+      activeClubId=clubId;user={name:doc.data().name||name,club:clubSnap.data().name};currentRole="member";syncProfile();showView("appView");listenClub(clubId);render("home");return;
+    }
+    const codeSnap=await db.collection("joinCodes").doc(code).get();
+    if(codeSnap.exists)throw new Error("参加コードの検証方式が未設定です。顧問に申請コードを再発行してもらってください。");
+    const clubDocs=await db.collection("clubs").get();
+    const candidate=clubDocs.docs.find(d=>d.id===codeSnap.data()?.clubId);
+    if(!candidate)throw new Error("参加コードを確認できません。顧問に最新のコードを確認してください。");
+  }catch(err){
+    if(err.code==="permission-denied"){alert("参加コードを確認できません。コードまたはFirebaseルールを確認してください。");return;}
+    roleError(err);
   }
 });
-$("#clubManagerEntry").addEventListener("click",()=>{const sel=$("#clubManagerSelect");sel.innerHTML=schoolClubs.map(x=>'<option value="'+x+'">'+x+'</option>').join("");showView("clubLoginView");});
-$("#clubManagerBack").addEventListener("click",()=>showView("loginView"));
-$("#clubLoginForm").addEventListener("submit",e=>{e.preventDefault();clubManager={name:$("#clubManagerName").value.trim(),club:$("#clubManagerSelect").value};if(!clubManager.name)return;user={name:clubManager.name,club:clubManager.club+" 管理"};saveSession("clubManager");syncProfile();$("#clubManagerTitle").textContent=clubManager.club+" 管理";$("#clubManagerWelcome").textContent=clubManager.name+" さん｜この部活動のみを管理できます";showView("clubManagerView");renderClubAdmin("overview");});
-$("#backToLogin").addEventListener("click",()=>showView("loginView"));
-$("#setupForm").addEventListener("submit",e=>{e.preventDefault();school={name:$("#schoolName").value.trim(),area:$("#schoolArea").value.trim(),teacher:$("#teacherName").value.trim(),role:$("#teacherRole").value};if(!school.name||!school.teacher)return;saveData();$("#dashSchool").textContent=school.name+" 管理ダッシュボード";$("#dashWelcome").textContent=school.teacher+" さん｜"+school.role+(school.area?" · "+school.area:"");user={name:school.teacher,club:school.name+" 管理"};saveSession("schoolAdmin");syncProfile();showView("teacherView");renderAdmin("overview");});
-$("#loginForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("#userName").value.trim(),code=$("#clubJoinCode").value.trim();if(!name||!/^\\d{6}$/.test(code)){alert("名前と6桁の参加コードを入力してください。");return;}try{if(!auth.currentUser)await auth.signInAnonymously();}catch(error){alert("部員用の匿名ログインに失敗しました。Firebaseの匿名認証設定を確認してください。"+error.message);return;}const club=Object.keys(clubAccessCodes).find(k=>clubAccessCodes[k]===code);if(!club){alert("参加コードが確認できません。顧問から受け取った最新のコードを確認してください。");return;}if(clubJoinRequests.some(x=>x.name===name&&x.club===club&&x.status==="pending")){alert("この名前での参加申請はすでに送信されています。顧問の承認をお待ちください。");return;}const approved=clubMembers.find(x=>x.name===name&&x.club===club);if(approved){user={name,club};saveSession("member");syncProfile();showView("appView");render("home");return;}clubJoinRequests.push({id:String(Date.now()),uid:auth.currentUser.uid,name,club,status:"pending"});saveData();alert(club+"への参加申請を送信しました。顧問の承認をお待ちください。");$("#loginForm").reset();});
+async function submitApplication(name,code){
+  const codeSnap=await db.collection("joinCodes").doc(code).get();
+  if(!codeSnap.exists||!codeSnap.data().active)throw new Error("参加コードが無効です。");
+  const clubId=codeSnap.data().clubId;
+  await col(clubId,"applications").doc(auth.currentUser.uid).set({uid:auth.currentUser.uid,name,joinCode:code,status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  alert("参加申請を送信しました。顧問の承認をお待ちください。");
+}
 $("#avatarButton").addEventListener("click",()=>$("#profilePanel").classList.add("open"));
 $("#closeProfile").addEventListener("click",()=>$("#profilePanel").classList.remove("open"));
 $("#profilePanel").addEventListener("click",e=>{if(e.target===$("#profilePanel"))$("#profilePanel").classList.remove("open");});
-$("#editProfile").addEventListener("click",()=>{const n=prompt("表示する名前",user.name);if(n&&n.trim()){user.name=n.trim();syncProfile();}});
+$("#editProfile").addEventListener("click",()=>alert("表示名の変更は学校管理者または顧問に依頼してください。"));
 $("#myActivity").addEventListener("click",()=>alert("現在の所属部活動："+user.club));
-$("#logout").addEventListener("click",()=>{user={name:"",club:""};school=null;clubManager=null;clearSession();syncProfile();$("#profilePanel").classList.remove("open");showView("loginView");});
+$("#logout").addEventListener("click",async()=>{clearListeners();profile=null;currentRole=null;user={name:"",club:""};school=null;clubManager=null;schoolId=null;activeClubId=null;$("#profilePanel").classList.remove("open");await auth.signOut();showView("loginView");syncProfile();});
 $("#nav").addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(b)render(b.dataset.page);});
 function render(page){
-document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
-const c=$("#pageContent"),title={home:"ホーム",notices:"お知らせ",schedule:"練習日程",events:"大会・イベント"}[page]||"ホーム";
-let h='<div class="pagehead"><div><div class="eyebrow">CLUB LINK / '+title.toUpperCase()+'</div><h1>'+title+'</h1><p>部活動に関する情報をまとめてチェック。</p></div></div>';
-if(page==="home")h+='<div class="welcome"><div><div class="date">MY CLUB · YOUR COMMUNITY</div><h2>'+user.name+'さん、おかえりなさい。</h2><p>'+user.club+'の最新情報を確認しましょう。</p></div><div class="welcome-mark">'+iconFor(user.club)+'</div></div><div class="section-title"><h2>参加している部活動</h2></div><div class="grid"><div class="card club-card"><div class="club-icon">'+iconFor(user.club)+'</div><div><h3>'+user.club+'</h3><p>あなたが参加している部活動</p></div><span class="pill">参加中</span></div><div class="card club-card"><div class="club-icon">📌</div><div><h3>連絡・予定を確認</h3><p>大切なお知らせを見逃さない</p></div></div></div><div class="section-title"><h2>最新のお知らせ</h2><button class="text-btn" data-jump="notices">すべて見る →</button></div><div class="card notice-list"><div class="notice"><span class="notice-dot"></span><div><h3>CLUB LINKへようこそ！</h3><p>ここに顧問の先生からのお知らせが表示されます。</p><time>サンプルのお知らせ</time></div></div><div class="notice"><span class="notice-dot"></span><div><h3>予定をチェックしよう</h3><p>練習日程や大会情報をこのページで確認できます。</p><time>ご案内</time></div></div></div><div class="section-title"><h2>これからの予定</h2><button class="text-btn" data-jump="schedule">日程を見る →</button></div><div class="card event"><div class="event-date"><b>--</b><span>日付未設定</span></div><div><h3>予定はまだ登録されていません</h3><p>予定が登録されるとここに表示されます。</p></div></div>';
-if(page==="notices")h+='<div class="card notice-list"><div class="notice"><span class="notice-dot"></span><div><h3>CLUB LINKへようこそ！</h3><p>顧問の先生からのお知らせがここに表示されます。Firebase連携後は最新情報が共有されます。</p><time>サンプル</time></div></div><div class="empty">新しいお知らせはありません。</div></div>';
-if(page==="schedule")h+='<div class="card"><div class="empty">練習日程はまだ登録されていません。<br>顧問・管理者が予定を登録すると、ここに表示されます。</div></div>';
-if(page==="events")h+='<div class="card"><div class="empty">大会・コンクール・イベント情報はまだ登録されていません。</div></div>';
-if(page==="forum")h+=renderForum(user.club,false);
-c.innerHTML=h;c.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>render(b.dataset.jump)));
+ currentPage=page;document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+ const c=$("#pageContent"),title={home:"ホーム",notices:"お知らせ",schedule:"練習日程",events:"大会・イベント",forum:"フォーラム"}[page]||"ホーム";
+ let h='<div class="pagehead"><div><div class="eyebrow">CLUB LINK / '+title.toUpperCase()+'</div><h1>'+title+'</h1><p>部活動に関する情報をまとめてチェック。</p></div></div>';
+ const notices=window.clubNotices||[],schedules=window.clubSchedules||[],events=window.clubEvents||[];
+ const cardList=(arr,type)=>arr.length?arr.map(x=>'<article class="forum-post"><div class="forum-meta"><span>'+esc(x.authorName||"顧問")+'</span><time>'+fmtDate(x.createdAt)+'</time></div><h3>'+esc(x.title)+'</h3><p>'+esc(x.body||x.details||"")+'</p></article>').join(""):'<div class="card empty">まだ登録されていません。</div>';
+ if(page==="home")h+='<div class="welcome"><div><div class="date">MY CLUB · YOUR COMMUNITY</div><h2>'+esc(user.name)+'さん、おかえりなさい。</h2><p>'+esc(user.club)+'の最新情報を確認しましょう。</p></div><div class="welcome-mark">'+iconFor(user.club)+'</div></div><div class="section-title"><h2>最新のお知らせ</h2><button class="text-btn" data-jump="notices">すべて見る →</button></div>'+cardList(notices.slice(0,3))+'<div class="section-title"><h2>これからの予定</h2><button class="text-btn" data-jump="schedule">日程を見る →</button></div>'+cardList(schedules.slice(0,3));
+ if(page==="notices")h+=cardList(notices);
+ if(page==="schedule")h+=cardList(schedules);
+ if(page==="events")h+=cardList(events);
+ if(page==="forum")h+=renderForum(user.club,false);
+ c.innerHTML=h;c.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>render(b.dataset.jump)));
 }
+function fmtDate(v){if(!v)return "日時未設定";const d=v.toDate?v.toDate():new Date(v);return d.toLocaleString("ja-JP");}
+function renderForum(club,all){const posts=forumPosts;if(!posts.length)return '<div class="card empty">まだ投稿はありません。</div>';return posts.map(p=>'<article class="forum-post"><div class="forum-meta"><span class="forum-tag">'+esc(club||"部活動")+'</span><span>'+esc(p.authorName||"メンバー")+'</span><time>'+fmtDate(p.createdAt)+'</time></div><h3>'+esc(p.title)+'</h3><p>'+esc(p.body)+'</p></article>').join("");}
 $("#dashNav").addEventListener("click",e=>{const b=e.target.closest("button[data-admin]");if(b)renderAdmin(b.dataset.admin);});
+async function createPost(clubId,type,title,body,extra={}){
+ await col(clubId,type).add({title,body,...extra,authorUid:auth.currentUser.uid,authorName:user.name,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+}
+function clubOptions(){return clubRecords.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("");}
 function renderAdmin(page){
-document.querySelectorAll("#dashNav button").forEach(b=>b.classList.toggle("active",b.dataset.admin===page));
-const c=$("#dashboardContent");let h="";
-if(page==="overview")h='<div class="stat-grid"><div class="stat"><b>'+schoolClubs.length+'</b><span>登録部活動</span></div><div class="stat"><b>0</b><span>お知らせ</span></div><div class="stat"><b>0</b><span>予定・大会</span></div></div><div class="section-title"><h2>管理メニュー</h2></div><div class="grid"><div class="card"><div class="club-icon">🏫</div><h3>学校情報</h3><p class="sub">'+school.name+'<br>'+(school.area||"所在地未設定")+'</p></div><div class="card"><div class="club-icon">🧑‍🏫</div><h3>管理者</h3><p class="sub">'+school.teacher+' · '+school.role+'</p></div></div><div class="section-title"><h2>最近の更新</h2></div><div class="card empty">まだ投稿はありません。管理メニューから登録できます。</div>';
-if(page==="clubs")h='<div class="admin-row"><h2>部活動管理</h2><button class="small-primary" id="addClub">＋ 部活動を追加</button></div><div class="admin-list">'+schoolClubs.map(x=>'<div class="admin-item"><div><strong>'+x+'</strong><small>顧問未設定</small></div><span class="role-tag">登録済み</span></div>').join("")+'</div><p class="fine">部活動を登録すると、部ごとの顧問・部員・予定を管理できるようになります。</p>';
-if(["notices","schedule","events"].includes(page)){const names={notices:["お知らせを作成","タイトル","本文"],schedule:["練習日程を登録","予定名","内容・集合場所"],events:["大会・イベントを登録","大会名","会場・詳細"]};const n=names[page];h='<div class="admin-row"><h2>'+n[0]+'</h2><span class="role-tag">学校管理者</span></div><form class="admin-form" id="postForm"><input placeholder="'+n[1]+'" required><textarea placeholder="'+n[2]+'" required></textarea>'+(page==="notices"?"":'<input type="date">')+'<select><option>学校全体</option>'+schoolClubs.map(x=>'<option>'+x+'</option>').join("")+'</select><button class="small-primary" type="submit">内容を仮登録</button></form><div class="card empty" id="postResult">投稿内容はデモ表示です。保存・共有はFirebase連携後に実装します。</div>';}
-if(page==="forum")h='<div class="admin-row"><h2>学校全体のフォーラム</h2><span class="role-tag">全ての部活動</span></div><form class="forum-form" id="schoolForumForm"><select id="schoolForumClub">'+schoolClubs.map(x=>'<option>'+x+'</option>').join("")+'</select><input id="schoolForumTitle" placeholder="投稿タイトル（例：明日の集合について）" required><textarea id="schoolForumBody" placeholder="集合時間・場所・持ち物などを入力" required></textarea><button class="small-primary" type="submit">投稿する</button></form><div id="schoolForumFeed">'+renderForum("",true)+'</div>';
-if(page==="staff")h='<div class="admin-row"><h2>先生・顧問の管理</h2><span class="role-tag">学校管理者のみ</span></div><div class="card" style="margin-top:14px"><strong>'+school.teacher+'</strong><p class="sub">'+school.role+' · 学校全体の管理</p></div><div class="card empty">部活動ごとの顧問招待・権限設定はFirebase連携時に追加します。</div>';
-c.innerHTML=h;
-const add=$("#addClub");if(add)add.addEventListener("click",()=>{const v=prompt("追加する部活動名");if(v&&v.trim()){schoolClubs.push(v.trim());saveData();renderAdmin("clubs");}});
-const pf=$("#postForm");if(pf)pf.addEventListener("submit",e=>{e.preventDefault();$("#postResult").textContent="入力内容を受け付けました（デモ）。Firebase連携後に共有されます。";});
-const sf=$("#schoolForumForm");if(sf)sf.addEventListener("submit",e=>{e.preventDefault();forumPosts.unshift({club:$("#schoolForumClub").value,title:$("#schoolForumTitle").value.trim(),body:$("#schoolForumBody").value.trim(),author:school.teacher,date:new Date().toLocaleString("ja-JP")});saveData();$("#schoolForumFeed").innerHTML=renderForum("",true);sf.reset();});
+ window.schoolAdminPage=page;document.querySelectorAll("#dashNav button").forEach(b=>b.classList.toggle("active",b.dataset.admin===page));
+ const c=$("#dashboardContent");let h="";
+ if(page==="overview")h='<div class="stat-grid"><div class="stat"><b>'+clubRecords.length+'</b><span>登録部活動</span></div><div class="stat"><b>リアルタイム</b><span>データ同期</span></div><div class="stat"><b>'+esc(school.name)+'</b><span>登録学校</span></div></div><div class="section-title"><h2>管理メニュー</h2></div><div class="grid"><div class="card"><h3>学校情報</h3><p class="sub">'+esc(school.name)+'<br>'+esc(school.area||"所在地未設定")+'</p></div><div class="card"><h3>管理者</h3><p class="sub">'+esc(user.name)+'</p></div></div>';
+ if(page==="clubs")h='<div class="admin-row"><h2>部活動管理</h2></div><form class="admin-form" id="addClubForm"><input id="newClubName" maxlength="60" placeholder="新しい部活動名" required><button class="small-primary">＋ 部活動を追加</button></form><div class="admin-list">'+clubRecords.map(x=>'<div class="admin-item"><div><strong>'+esc(x.name)+'</strong><small>'+esc(x.id)+'</small></div><span class="role-tag">登録済み</span></div>').join("")+'</div>';
+ if(["notices","schedule","events"].includes(page)){const labels={notices:["お知らせ","タイトル","本文"],schedule:["練習日程","予定名","内容・集合場所"],events:["大会・イベント","大会名","会場・詳細"]},n=labels[page];h='<h2>'+n[0]+'を登録</h2><form class="admin-form" id="schoolPostForm"><select id="targetClub"><option value="all">学校全体（全ての部活動）</option>'+clubOptions()+'</select><input id="postTitle" placeholder="'+n[1]+'" maxlength="100" required><textarea id="postBody" placeholder="'+n[2]+'" maxlength="5000" required></textarea>'+(page==="schedule"||page==="events"?'<input id="postDate" type="date">':"")+'<button class="small-primary">公開する</button></form>';}
+ if(page==="forum")h='<h2>学校フォーラム</h2><p class="sub">部活動ごとのフォーラムは各顧問画面から投稿します。</p>';
+ if(page==="staff")h='<div class="admin-row"><h2>先生・顧問の招待</h2></div><form class="admin-form" id="inviteForm"><input id="inviteEmail" type="email" placeholder="顧問のGoogleアカウントのメールアドレス" required><select id="inviteClub" required>'+clubOptions()+'</select><button class="small-primary">顧問を招待する</button></form><p class="fine">招待したメールアドレスのGoogleアカウントだけが、選択した部活動の顧問として登録できます。</p>';
+ c.innerHTML=h;
+ const add=$("#addClubForm");if(add)add.addEventListener("submit",async e=>{e.preventDefault();try{const name=$("#newClubName").value.trim();if(!name)return;await db.collection("clubs").add({schoolId,name,createdAt:firebase.firestore.FieldValue.serverTimestamp()});await loadSchool();renderAdmin("clubs");}catch(err){roleError(err);}});
+ const pf=$("#schoolPostForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();try{const target=$("#targetClub").value,ids=target==="all"?clubRecords.map(x=>x.id):[target];if(!ids.length)throw new Error("先に部活動を登録してください。");const title=$("#postTitle").value.trim(),body=$("#postBody").value.trim(),date=$("#postDate")?.value||"";await Promise.all(ids.map(id=>createPost(id,page,title,body,{date})));alert("公開しました。各部活動の画面にリアルタイムで反映されます。");pf.reset();}catch(err){roleError(err);}});
+ const inv=$("#inviteForm");if(inv)inv.addEventListener("submit",async e=>{e.preventDefault();try{const email=$("#inviteEmail").value.trim().toLowerCase(),clubId=$("#inviteClub").value,club=clubRecords.find(x=>x.id===clubId);if(!club)throw new Error("部活動を選択してください。");await db.collection("staffInvites").doc(email).set({email,schoolId,clubId,clubName:club.name,active:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert("顧問を招待しました。本人がGoogleログインすると権限が有効になります。");inv.reset();}catch(err){roleError(err);}});
 }
-
-function renderForum(club,all){const posts=forumPosts.filter(p=>all||p.club===club);if(!posts.length)return '<div class="card empty">まだ投稿はありません。顧問・管理者からの連絡がここにカード形式で表示されます。</div>';return posts.map(p=>'<article class="forum-post"><div class="forum-meta"><span class="forum-tag">'+p.club+'</span><span>'+p.author+'</span><time>'+p.date+'</time></div><h3>'+p.title+'</h3><p>'+p.body+'</p></article>').join("");}
-function renderClubAdmin(page){document.querySelectorAll("#clubDashNav button").forEach(b=>b.classList.toggle("active",b.dataset.clubAdmin===page));const c=$("#clubDashboardContent");let h="";
-if(page==="overview")h='<div class="section-title"><h2>'+clubManager.club+' の管理</h2></div><div class="grid"><div class="card"><div class="club-icon">'+iconFor(clubManager.club)+'</div><h3>'+clubManager.club+'</h3><p class="sub">担当部活動の情報だけを管理できます。</p></div><div class="card"><div class="club-icon">📣</div><h3>フォーラム</h3><p class="sub">集合時間や練習連絡をカードで共有。</p></div></div><div class="section-title"><h2>最近のフォーラム投稿</h2></div>'+renderForum(clubManager.club,false);
-if(page==="forum")h='<div class="admin-row"><h2>'+clubManager.club+' のフォーラム</h2><span class="role-tag">担当部活動のみ</span></div><form class="forum-form" id="clubForumForm"><input id="clubForumTitle" placeholder="投稿タイトル（例：明日の集合について）" required><textarea id="clubForumBody" placeholder="例：明日は8時30分に部室前へ集合してください。持ち物も忘れずに。" required></textarea><button class="small-primary" type="submit">フォーラムに投稿</button></form><div id="clubForumFeed">'+renderForum(clubManager.club,false)+'</div>';
-if(["notices","schedule","events"].includes(page)){const label={notices:"お知らせ",schedule:"練習日程",events:"大会・イベント"}[page];h='<div class="card empty">'+label+'の管理画面です。保存機能はFirebase連携時に追加します。</div>';}
-if(page==="members"){
- const code=clubAccessCodes[clubManager.club]||"未発行";
- const requests=clubJoinRequests.filter(x=>x.club===clubManager.club&&x.status==="pending");
- const members=clubMembers.filter(x=>x.club===clubManager.club);
- h='<div class="admin-row"><h2>参加コード</h2><span class="role-tag">部員の参加申請用</span></div><div class="card" style="margin-top:14px"><p class="sub" style="margin-bottom:8px">このコードを知っている生徒が、部活動への参加を申請できます。</p><div style="font-size:27px;font-weight:850;letter-spacing:.12em;color:var(--blue);margin:10px 0" id="clubAccessCode">'+code+'</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="small-primary" id="issueClubCode">コードを発行・再発行</button><button class="outline-btn" id="revokeClubCode">無効にする</button></div><p class="fine">コードを再発行すると、以前のコードは使えなくなります。現在は画面上のデモで、実際の申請認証にはまだ接続されていません。</p></div><div class="section-title"><h2>参加申請 <span class="role-tag">'+requests.length+'件</span></h2></div><div class="admin-list">'+(requests.length?requests.map(x=>'<div class="admin-item"><div><strong>'+x.name+'</strong><small>参加申請中</small></div><div style="display:flex;gap:6px"><button class="small-primary" data-approve="'+x.id+'">承認</button><button class="outline-btn" data-reject="'+x.id+'">却下</button></div></div>').join(""):'<div class="card empty">新しい参加申請はありません。</div>')+'</div><div class="section-title"><h2>現在の部員 <span class="role-tag">'+members.length+'人</span></h2></div><div class="admin-list">'+(members.length?members.map(x=>'<div class="admin-item"><div><strong>'+x.name+'</strong><small>参加承認済み</small></div><button class="outline-btn" data-remove-member="'+x.id+'">部員から外す</button></div>').join(""):'<div class="card empty">承認済みの部員はまだいません。</div>')+'</div>';
-}
-c.innerHTML=h;
-const issue=$("#issueClubCode");if(issue)issue.addEventListener("click",()=>{clubAccessCodes[clubManager.club]=String(Math.floor(100000+Math.random()*900000));saveData();renderClubAdmin("members");});
-const revoke=$("#revokeClubCode");if(revoke)revoke.addEventListener("click",()=>{delete clubAccessCodes[clubManager.club];saveData();renderClubAdmin("members");});
-c.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",()=>{const x=clubJoinRequests.find(v=>v.id===b.dataset.approve);if(x){x.status="approved";clubMembers.push({id:x.id,name:x.name,club:x.club});saveData();renderClubAdmin("members");}}));
-c.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",()=>{const x=clubJoinRequests.find(v=>v.id===b.dataset.reject);if(x){x.status="rejected";saveData();renderClubAdmin("members");}}));
-c.querySelectorAll("[data-remove-member]").forEach(b=>b.addEventListener("click",()=>{clubMembers=clubMembers.filter(v=>v.id!==b.dataset.removeMember);saveData();renderClubAdmin("members");}));
-const f=$("#clubForumForm");if(f)f.addEventListener("submit",e=>{e.preventDefault();forumPosts.unshift({club:clubManager.club,title:$("#clubForumTitle").value.trim(),body:$("#clubForumBody").value.trim(),author:clubManager.name,date:new Date().toLocaleString("ja-JP")});saveData();$("#clubForumFeed").innerHTML=renderForum(clubManager.club,false);f.reset();});}
 $("#clubDashNav").addEventListener("click",e=>{const b=e.target.closest("button[data-club-admin]");if(b)renderClubAdmin(b.dataset.clubAdmin);});
-const restoredSession=readStored("clubLinkSession",null);
-if(restoredSession&&restoredSession.role){
- user=restoredSession.user||{name:"",club:""};
- school=restoredSession.school||school;
- clubManager=restoredSession.clubManager||null;
- syncProfile();
- if(restoredSession.role==="clubManager"&&clubManager){$("#clubManagerTitle").textContent=clubManager.club+" 管理";$("#clubManagerWelcome").textContent=clubManager.name+" さん｜この部活動のみを管理できます";showView("clubManagerView");renderClubAdmin("overview");}
- else if(restoredSession.role==="schoolAdmin"&&school){$("#dashSchool").textContent=school.name+" 管理ダッシュボード";$("#dashWelcome").textContent=school.teacher+" さん｜"+school.role+(school.area?" · "+school.area:"");showView("teacherView");renderAdmin("overview");}
- else if(restoredSession.role==="member"&&user.name&&user.club){showView("appView");render("home");}
- else clearSession();
-}else syncProfile();
+function renderClubAdmin(page){
+ window.clubAdminPage=page;document.querySelectorAll("#clubDashNav button").forEach(b=>b.classList.toggle("active",b.dataset.clubAdmin===page));
+ const c=$("#clubDashboardContent");let h="";
+ if(page==="overview")h='<div class="section-title"><h2>'+esc(clubManager.club)+' の管理</h2></div><div class="grid"><div class="card"><h3>'+esc(clubManager.club)+'</h3><p class="sub">担当部活動の情報を管理します。</p></div><div class="card"><h3>リアルタイム同期</h3><p class="sub">投稿は部員の画面に即時反映されます。</p></div></div><div class="section-title"><h2>最近の投稿</h2></div>'+renderForum(clubManager.club,false);
+ if(page==="forum")h='<h2>'+esc(clubManager.club)+' のフォーラム</h2><form class="forum-form" id="clubForumForm"><input id="clubForumTitle" maxlength="100" placeholder="投稿タイトル" required><textarea id="clubForumBody" maxlength="5000" placeholder="本文" required></textarea><button class="small-primary">投稿する</button></form><div id="clubForumFeed">'+renderForum(clubManager.club,false)+'</div>';
+ if(["notices","schedule","events"].includes(page)){const labels={notices:["お知らせ","タイトル","本文"],schedule:["練習日程","予定名","内容・集合場所"],events:["大会・イベント","大会名","会場・詳細"]},n=labels[page];h='<h2>'+n[0]+'を登録</h2><form class="admin-form" id="clubPostForm"><input id="clubPostTitle" maxlength="100" placeholder="'+n[1]+'" required><textarea id="clubPostBody" maxlength="5000" placeholder="'+n[2]+'" required></textarea>'+(page==="schedule"||page==="events"?'<input id="clubPostDate" type="date">':"")+'<button class="small-primary">公開する</button></form>';}
+ if(page==="members")h='<div class="admin-row"><h2>参加コード</h2><button class="small-primary" id="issueCode">コードを発行</button></div><div class="card" id="codeBox">コードはまだ発行されていません。</div><div class="section-title"><h2>参加申請</h2></div><div class="admin-list">'+(clubJoinRequests.filter(x=>x.status==="pending").map(x=>'<div class="admin-item"><div><strong>'+esc(x.name)+'</strong><small>参加申請中</small></div><div><button class="small-primary" data-approve="'+x.id+'">承認</button> <button class="outline-btn" data-reject="'+x.id+'">却下</button></div></div>').join("")||'<div class="card empty">申請はありません。</div>')+'</div><div class="section-title"><h2>部員</h2></div><div class="admin-list">'+(clubMembers.map(x=>'<div class="admin-item"><strong>'+esc(x.name)+'</strong><button class="outline-btn" data-remove="'+x.id+'">部員から外す</button></div>').join("")||'<div class="card empty">部員はいません。</div>')+'</div>';
+ c.innerHTML=h;
+ const ff=$("#clubForumForm");if(ff)ff.addEventListener("submit",async e=>{e.preventDefault();try{await createPost(activeClubId,"forumPosts",$("#clubForumTitle").value.trim(),$("#clubForumBody").value.trim());ff.reset();}catch(err){roleError(err);}});
+ const pf=$("#clubPostForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();try{await createPost(activeClubId,page,$("#clubPostTitle").value.trim(),$("#clubPostBody").value.trim(),{date:$("#clubPostDate")?.value||""});pf.reset();alert("公開しました。");}catch(err){roleError(err);}});
+ const issue=$("#issueCode");if(issue)issue.addEventListener("click",async()=>{try{const code=String(Math.floor(100000+Math.random()*900000));await db.collection("joinCodes").doc(code).create({code,clubId:activeClubId,schoolId,active:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});$("#codeBox").textContent="参加コード："+code+"（部員に共有してください）";}catch(err){roleError(err);}});
+ c.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",async()=>{try{const id=b.dataset.approve,app=await col(activeClubId,"applications").doc(id).get();if(!app.exists)return;const d=app.data();await db.runTransaction(async tx=>{tx.update(col(activeClubId,"applications").doc(id),{status:"approved",reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});tx.set(col(activeClubId,"members").doc(id),{uid:id,name:d.name,status:"active",createdAt:firebase.firestore.FieldValue.serverTimestamp()});});}catch(err){roleError(err);}}));
+ c.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",async()=>{try{await col(activeClubId,"applications").doc(b.dataset.reject).update({status:"rejected",reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});}catch(err){roleError(err);}}));
+ c.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",async()=>{try{await col(activeClubId,"members").doc(b.dataset.remove).delete();}catch(err){roleError(err);}}));
+}
+function subscribeSchoolClubs(){
+  const unsub=db.collection("clubs").where("schoolId","==",schoolId).onSnapshot(snap=>{clubRecords=snap.docs.map(d=>({id:d.id,...d.data()}));schoolClubs=clubRecords.map(x=>x.name);if(currentRole==="schoolAdmin")renderAdmin(window.schoolAdminPage||"overview");},roleError);
+  activeUnsubs.push(unsub);
+}
+auth.onAuthStateChanged(async u=>{
+  if(!u){showView("loginView");syncProfile();return;}
+  try{await loadRole();}catch(e){roleError(e);}
+});
+
 </script>
 </body>
 </html>
