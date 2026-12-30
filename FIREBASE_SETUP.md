@@ -68,7 +68,6 @@ Firebase Console → Firestore Database → ルール に貼り付けて公開�
 - `clubs/{clubId}/schedules/{postId}` — 練習日程
 - `clubs/{clubId}/events/{postId}` — 大会・イベント
 - `clubs/{clubId}/forumPosts/{postId}` — フォーラム投稿
-- `clubs/{clubId}/applications/{uid}` — 部活動内の参加申請ではなく、旧形式用。現在の申請は下記のトップレベルを使用
 - `clubs/{clubId}/members/{uid}` — 承認済み部員
 - `joinCodes/{12桁コード}` — 非公開の参加コード
 - `applications/{uid}` — 部員の参加申請
