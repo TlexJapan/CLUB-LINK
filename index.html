@@ -334,9 +334,11 @@ function subscribeSchoolClubs(){
   const unsub=db.collection("clubs").where("schoolId","==",schoolId).onSnapshot(snap=>{clubRecords=snap.docs.map(d=>({id:d.id,...d.data()}));schoolClubs=clubRecords.map(x=>x.name);if(currentRole==="schoolAdmin")renderAdmin(window.schoolAdminPage||"overview");},roleError);
   activeUnsubs.push(unsub);
 }
-auth.onAuthStateChanged(async u=>{
-  if(!u){showView("loginView");syncProfile();return;}
+auth.onAuthStateChanged(async ()=>{
   try{
+    await authPersistenceReady;
+    const u=auth.currentUser;
+    if(!u){showView("loginView");syncProfile();return;}
     if(u.isAnonymous){await loadMemberSession(u);return;}
     if(schoolRegistrationRequested||sessionStorage.getItem("clubLinkSchoolRegistration")==="1"){
       const existing=await db.collection("users").doc(u.uid).get();
