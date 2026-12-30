@@ -67,40 +67,46 @@
  </div>
 </aside>
 <script>
-const $=s=>document.querySelector(s);let user={name:"",club:""};let school=null;let adminPage="overview";let schoolClubs=["吹奏楽部","野球部","サッカー部","バスケットボール部","陸上部","美術部"];
-const iconFor=club=>club==="吹奏楽部"?"🎺":club==="野球部"?"⚾":club==="サッカー部"?"⚽":club==="バスケットボール部"?"🏀":club==="陸上部"?"🏃":club==="美術部"?"🎨":"🏫";
-function syncProfile(){const initial=user.name?user.name.trim().charAt(0):"?";$("#avatarButton").textContent=initial;$("#profileAvatar").textContent=initial;$("#profileName").textContent=user.name||"ゲスト";$("#profileClub").textContent=user.club||"未ログイン";$("#headerLabel").textContent=user.name?user.club+" · "+user.name:"部活動ポータル"}
-function showView(id){["loginView","setupView","teacherView","appView"].forEach(x=>$("#"+x).classList.toggle("hidden",x!==id));}
+const $=s=>document.querySelector(s);
+let user={name:"",club:""},school=null;
+let schoolClubs=["吹奏楽部","野球部","サッカー部","バスケットボール部","陸上部","美術部"];
+const iconFor=club=>({"吹奏楽部":"🎺","野球部":"⚾","サッカー部":"⚽","バスケットボール部":"🏀","陸上部":"🏃","美術部":"🎨"}[club]||"🏫");
+function showView(id){["loginView","setupView","teacherView","appView"].forEach(x=>{const el=$("#"+x);if(el)el.classList.toggle("hidden",x!==id);});}
+function syncProfile(){const initial=user.name?user.name.trim().charAt(0):"?";$("#avatarButton").textContent=initial;$("#profileAvatar").textContent=initial;$("#profileName").textContent=user.name||"ゲスト";$("#profileClub").textContent=user.club||"未ログイン";$("#headerLabel").textContent=user.name?user.club+" · "+user.name:"部活動ポータル";}
 $("#teacherEntry").addEventListener("click",()=>showView("setupView"));
 $("#backToLogin").addEventListener("click",()=>showView("loginView"));
-$("#setupForm").addEventListener("submit",e=>{e.preventDefault();school={name:$("#schoolName").value.trim(),area:$("#schoolArea").value.trim(),teacher:$("#teacherName").value.trim(),role:$("#teacherRole").value};if(!school.name||!school.teacher)return;$("#dashSchool").textContent=school.name+" 管理ダッシュボード";$("#dashWelcome").textContent=school.teacher+" さん｜"+school.role+(school.area?" · "+school.area:"");user={name:school.teacher,club:school.name+" 管理"};syncProfile();showView("teacherView");renderAdmin("overview")});
-$("#dashNav").addEventListener("click",e=>{const b=e.target.closest("button[data-admin]");if(!b)return;renderAdmin(b.dataset.admin)});
-function renderAdmin(page){adminPage=page;document.querySelectorAll("#dashNav button").forEach(b=>b.classList.toggle("active",b.dataset.admin===page));const c=$("#dashboardContent");let h="";
-if(page==="overview")h='<div class="stat-grid"><div class="stat"><b>'+schoolClubs.length+'</b><span>登録部活動</span></div><div class="stat"><b>0</b><span>お知らせ</span></div><div class="stat"><b>0</b><span>予定・大会</span></div></div><div class="section-title"><h2>管理メニュー</h2></div><div class="grid"><div class="card"><div class="club-icon">🏫</div><h3>学校情報</h3><p class="sub">'+school.name+'<br>'+(school.area||"所在地未設定")+'</p></div><div class="card"><div class="club-icon">🧑‍🏫</div><h3>管理者</h3><p class="sub">'+school.teacher+' · '+school.role+'</p></div></div><div class="section-title"><h2>最近の更新</h2></div><div class="card empty">まだ投稿はありません。左上の管理メニューから登録できます。</div>';
-if(page==="clubs")h='<div class="admin-row"><h2>部活動管理</h2><button class="small-primary" id="addClub">＋ 部活動を追加</button></div><div class="admin-list">'+schoolClubs.map((x,i)=>'<div class="admin-item"><div><strong>'+x+'</strong><small>'+(i===0?"顧問未設定":"顧問未設定")+'</small></div><span class="role-tag">登録済み</span></div>').join("")+'</div><p class="fine">部活動を登録すると、部ごとの顧問・部員・予定を管理できるようになります。</p>';
-if(page==="notices"||page==="schedule"||page==="events"){const names={notices:["お知らせを作成","タイトル","本文"],schedule:["練習日程を登録","予定名","内容・集合場所"],events:["大会・イベントを登録","大会名","会場・詳細"]};const n=names[page];h='<div class="admin-row"><h2>'+n[0]+'</h2><span class="role-tag">学校管理者</span></div><form class="admin-form" id="postForm"><input placeholder="'+n[1]+'" required><textarea placeholder="'+n[2]+'" required></textarea>'+(page==="notices"?'':'<input type="date" aria-label="日付">')+'<select><option>学校全体</option>'+schoolClubs.map(x=>'<option>'+x+'</option>').join("")+'</select><button class="small-primary" type="submit">内容を仮登録</button></form><div class="card empty" id="postResult">投稿内容はこの画面内のデモ表示です。共有・保存はFirebase連携後に実装します。</div>'}
-if(page==="staff")h='<div class="admin-row"><h2>先生・顧問の管理</h2><span class="role-tag">学校管理者のみ</span></div><div class="card" style="margin-top:14px"><strong>'+school.teacher+'</strong><p class="sub">'+school.role+' · 学校全体の管理</p></div><div class="card empty">部活動ごとの顧問招待・権限設定は、Firebase連携時に追加します。</div>';
-c.innerHTML=h;
-const add=$("#addClub");if(add)add.addEventListener("click",()=>{const v=prompt("追加する部活動名");if(v&&v.trim()){schoolClubs.push(v.trim());renderAdmin("clubs")}});
-const pf=$("#postForm");if(pf)pf.addEventListener("submit",e=>{e.preventDefault();$("#postResult").textContent="入力内容を受け付けました（デモ）。Firebase連携後に学校内へ共有されます。";});
+$("#setupForm").addEventListener("submit",e=>{e.preventDefault();school={name:$("#schoolName").value.trim(),area:$("#schoolArea").value.trim(),teacher:$("#teacherName").value.trim(),role:$("#teacherRole").value};if(!school.name||!school.teacher)return;$("#dashSchool").textContent=school.name+" 管理ダッシュボード";$("#dashWelcome").textContent=school.teacher+" さん｜"+school.role+(school.area?" · "+school.area:"");user={name:school.teacher,club:school.name+" 管理"};syncProfile();showView("teacherView");renderAdmin("overview");});
+$("#loginForm").addEventListener("submit",e=>{e.preventDefault();user.name=$("#userName").value.trim();user.club=$("#clubSelect").value;if(!user.name)return;syncProfile();showView("appView");render("home");});
+$("#avatarButton").addEventListener("click",()=>$("#profilePanel").classList.add("open"));
+$("#closeProfile").addEventListener("click",()=>$("#profilePanel").classList.remove("open"));
+$("#profilePanel").addEventListener("click",e=>{if(e.target===$("#profilePanel"))$("#profilePanel").classList.remove("open");});
+$("#editProfile").addEventListener("click",()=>{const n=prompt("表示する名前",user.name);if(n&&n.trim()){user.name=n.trim();syncProfile();}});
+$("#myActivity").addEventListener("click",()=>alert("現在の所属部活動："+user.club));
+$("#logout").addEventListener("click",()=>{user={name:"",club:""};school=null;syncProfile();$("#profilePanel").classList.remove("open");showView("loginView");});
+$("#nav").addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(b)render(b.dataset.page);});
+function render(page){
+document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+const c=$("#pageContent"),title={home:"ホーム",notices:"お知らせ",schedule:"練習日程",events:"大会・イベント"}[page]||"ホーム";
+let h='<div class="pagehead"><div><div class="eyebrow">CLUB LINK / '+title.toUpperCase()+'</div><h1>'+title+'</h1><p>部活動に関する情報をまとめてチェック。</p></div></div>';
+if(page==="home")h+='<div class="welcome"><div><div class="date">MY CLUB · YOUR COMMUNITY</div><h2>'+user.name+'さん、おかえりなさい。</h2><p>'+user.club+'の最新情報を確認しましょう。</p></div><div class="welcome-mark">'+iconFor(user.club)+'</div></div><div class="section-title"><h2>参加している部活動</h2></div><div class="grid"><div class="card club-card"><div class="club-icon">'+iconFor(user.club)+'</div><div><h3>'+user.club+'</h3><p>あなたが参加している部活動</p></div><span class="pill">参加中</span></div><div class="card club-card"><div class="club-icon">📌</div><div><h3>連絡・予定を確認</h3><p>大切なお知らせを見逃さない</p></div></div></div><div class="section-title"><h2>最新のお知らせ</h2><button class="text-btn" data-jump="notices">すべて見る →</button></div><div class="card notice-list"><div class="notice"><span class="notice-dot"></span><div><h3>CLUB LINKへようこそ！</h3><p>ここに顧問の先生からのお知らせが表示されます。</p><time>サンプルのお知らせ</time></div></div><div class="notice"><span class="notice-dot"></span><div><h3>予定をチェックしよう</h3><p>練習日程や大会情報をこのページで確認できます。</p><time>ご案内</time></div></div></div><div class="section-title"><h2>これからの予定</h2><button class="text-btn" data-jump="schedule">日程を見る →</button></div><div class="card event"><div class="event-date"><b>--</b><span>日付未設定</span></div><div><h3>予定はまだ登録されていません</h3><p>予定が登録されるとここに表示されます。</p></div></div>';
+if(page==="notices")h+='<div class="card notice-list"><div class="notice"><span class="notice-dot"></span><div><h3>CLUB LINKへようこそ！</h3><p>顧問の先生からのお知らせがここに表示されます。Firebase連携後は最新情報が共有されます。</p><time>サンプル</time></div></div><div class="empty">新しいお知らせはありません。</div></div>';
+if(page==="schedule")h+='<div class="card"><div class="empty">練習日程はまだ登録されていません。<br>顧問・管理者が予定を登録すると、ここに表示されます。</div></div>';
+if(page==="events")h+='<div class="card"><div class="empty">大会・コンクール・イベント情報はまだ登録されていません。</div></div>';
+c.innerHTML=h;c.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>render(b.dataset.jump)));
 }
-$("#avatarButton").addEventListener("click",()=>$("#profilePanel").classList.add("open"));$("#closeProfile").addEventListener("click",()=>$("#profilePanel").classList.remove("open"));$("#profilePanel").addEventListener("click",e=>{if(e.target===$("#profilePanel"))$("#profilePanel").classList.remove("open")});
-$("#loginForm").addEventListener("submit",e=>{e.preventDefault();user.name=$("#userName").value.trim();user.club=$("#clubSelect").value;if(!user.name)return;syncProfile();$("#loginView").classList.add("hidden");$("#appView").classList.remove("hidden");render("home")});
-$("#logout").addEventListener("click",()=>{user={name:"",club:""};school=null;syncProfile();$("#profilePanel").classList.remove("open");showView("loginView")});
-$("#editProfile").addEventListener("click",()=>{const n=prompt("表示する名前",user.name);if(n&&n.trim()){user.name=n.trim();syncProfile()}});
-$("#myActivity").addEventListener("click",()=>{alert("現在の所属部活動："+user.club)});
-$("#nav").addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(!b)return;render(b.dataset.page)});
-function render(page){document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const c=$("#pageContent");
-const title={home:"ホーム",notices:"お知らせ",schedule:"練習日程",events:"大会・イベント"}[page];
-let html='<div class="pagehead"><div><div class="eyebrow">CLUB LINK / '+title.toUpperCase()+'</div><h1>'+title+'</h1><p>部活動に関する情報をまとめてチェック。</p></div></div>';
-if(page==="home")html+=`
-<div class="welcome"><div><div class="date">MY CLUB · YOUR COMMUNITY</div><h2>${user.name}さん、おかえりなさい。</h2><p>${user.club}の最新情報を確認しましょう。</p></div><div class="welcome-mark">${iconFor(user.club)}</div></div>
-<div class="section-title"><h2>参加している部活動</h2></div>
-<div class="grid"><div class="card club-card"><div class="club-icon">${iconFor(user.club)}</div><div><h3>${user.club}</h3><p>あなたが参加している部活動</p></div><span class="pill">参加中</span></div><div class="card club-card"><div class="club-icon">📌</div><div><h3>連絡・予定を確認</h3><p>大切なお知らせを見逃さない</p></div></div></div>
-<div class="section-title"><h2>最新のお知らせ</h2><button class="text-btn" data-jump="notices">すべて見る →</button></div>
-<div class="card notice-list"><div class="notice"><span class="notice-dot"></span><div><h3>CLUB LINKへようこそ！</h3><p>ここに顧問の先生からのお知らせが表示されます。</p><time>サンプルのお知らせ</time></div></div><div class="notice"><span class="notice-dot"></span><div><h3>予定をチェックしよう</h3><p>練習日程や大会情報をこのページで確認できます。</p><time>ご案内</time></div></div></div>
-<div class="section-title"><h2>これからの予定</h2><button class="text-btn" data-jump="schedule">日程を見る →</button></div><div class="card event"><div class="event-date"><b>--</b><span>日付未設定</span></div><div><h3>予定はまだ登録されていません</h3><p>予定が登録されるとここに表示されます。</p></div></div>`;
-if(page==="notices")html+='<div class="card notice-list"><div class="notice"><span class="notice-dot"></span><div><h3>CLUB LINKへようこそ！</h3><p>顧問の先生からのお知らせがここに表示されます。Firebase連携後は最新情報が共有されます。</p><time>サンプル</time></div></div><div class="empty">新しいお知らせはありません。</div></div>';
-if(page==="schedule")html+='<div class="card"><div class="empty">練習日程はまだ登録されていません。<br>顧問・管理者が予定を登録すると、ここにカレンダー形式で表示されます。</div></div>';
-if(page==="events")html+='<div class="card"><div class="empty">大会・コンクール・イベント情報はまだ登録されていません。</div></div>';
->
+$("#dashNav").addEventListener("click",e=>{const b=e.target.closest("button[data-admin]");if(b)renderAdmin(b.dataset.admin);});
+function renderAdmin(page){
+document.querySelectorAll("#dashNav button").forEach(b=>b.classList.toggle("active",b.dataset.admin===page));
+const c=$("#dashboardContent");let h="";
+if(page==="overview")h='<div class="stat-grid"><div class="stat"><b>'+schoolClubs.length+'</b><span>登録部活動</span></div><div class="stat"><b>0</b><span>お知らせ</span></div><div class="stat"><b>0</b><span>予定・大会</span></div></div><div class="section-title"><h2>管理メニュー</h2></div><div class="grid"><div class="card"><div class="club-icon">🏫</div><h3>学校情報</h3><p class="sub">'+school.name+'<br>'+(school.area||"所在地未設定")+'</p></div><div class="card"><div class="club-icon">🧑‍🏫</div><h3>管理者</h3><p class="sub">'+school.teacher+' · '+school.role+'</p></div></div><div class="section-title"><h2>最近の更新</h2></div><div class="card empty">まだ投稿はありません。管理メニューから登録できます。</div>';
+if(page==="clubs")h='<div class="admin-row"><h2>部活動管理</h2><button class="small-primary" id="addClub">＋ 部活動を追加</button></div><div class="admin-list">'+schoolClubs.map(x=>'<div class="admin-item"><div><strong>'+x+'</strong><small>顧問未設定</small></div><span class="role-tag">登録済み</span></div>').join("")+'</div><p class="fine">部活動を登録すると、部ごとの顧問・部員・予定を管理できるようになります。</p>';
+if(["notices","schedule","events"].includes(page)){const names={notices:["お知らせを作成","タイトル","本文"],schedule:["練習日程を登録","予定名","内容・集合場所"],events:["大会・イベントを登録","大会名","会場・詳細"]};const n=names[page];h='<div class="admin-row"><h2>'+n[0]+'</h2><span class="role-tag">学校管理者</span></div><form class="admin-form" id="postForm"><input placeholder="'+n[1]+'" required><textarea placeholder="'+n[2]+'" required></textarea>'+(page==="notices"?"":'<input type="date">')+'<select><option>学校全体</option>'+schoolClubs.map(x=>'<option>'+x+'</option>').join("")+'</select><button class="small-primary" type="submit">内容を仮登録</button></form><div class="card empty" id="postResult">投稿内容はデモ表示です。保存・共有はFirebase連携後に実装します。</div>';}
+if(page==="staff")h='<div class="admin-row"><h2>先生・顧問の管理</h2><span class="role-tag">学校管理者のみ</span></div><div class="card" style="margin-top:14px"><strong>'+school.teacher+'</strong><p class="sub">'+school.role+' · 学校全体の管理</p></div><div class="card empty">部活動ごとの顧問招待・権限設定はFirebase連携時に追加します。</div>';
+c.innerHTML=h;
+const add=$("#addClub");if(add)add.addEventListener("click",()=>{const v=prompt("追加する部活動名");if(v&&v.trim()){schoolClubs.push(v.trim());renderAdmin("clubs");}});
+const pf=$("#postForm");if(pf)pf.addEventListener("submit",e=>{e.preventDefault();$("#postResult").textContent="入力内容を受け付けました（デモ）。Firebase連携後に共有されます。";});
+}
+syncProfile();
+</script>
+</body>
+</html>
