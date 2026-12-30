@@ -33,32 +33,52 @@ service cloud.firestore {
       return value is string && value.size() > 0 && value.size() <= maxLength;
     }
 
-    // Initial school administrators are provisioned by the project owner in Firebase Console.
     match /users/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow list: if false;
-      allow create: if signedIn()
-        && request.auth.uid == uid
-        && request.auth.token.firebase.sign_in_provider == "google.com"
-        && request.auth.token.email is string
-        && exists(/databases/$(database)/documents/staffInvites/$(request.auth.token.email))
-        && get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.active == true
-        && get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.email == request.auth.token.email
-        && request.resource.data.role == "advisor"
-        && request.resource.data.schoolId == get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.schoolId
-        && request.resource.data.clubId == get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.clubId
-        && request.resource.data.email == request.auth.token.email;
+      allow create: if signedIn() && request.auth.uid == uid && (
+        (
+          request.auth.token.firebase.sign_in_provider == "google.com"
+          && request.auth.token.email is string
+          && request.resource.data.role == "schoolAdmin"
+          && request.resource.data.schoolId is string
+          && request.resource.data.schoolName is string
+          && request.resource.data.email == request.auth.token.email
+          && getAfter(/databases/$(database)/documents/schools/$(request.resource.data.schoolId)).data.createdBy == request.auth.uid
+          && getAfter(/databases/$(database)/documents/schools/$(request.resource.data.schoolId)).data.adminUid == request.auth.uid
+          && getAfter(/databases/$(database)/documents/schools/$(request.resource.data.schoolId)).data.schoolId == request.resource.data.schoolId
+          && getAfter(/databases/$(database)/documents/schools/$(request.resource.data.schoolId)).data.name == request.resource.data.schoolName
+        ) || (
+          request.auth.token.firebase.sign_in_provider == "google.com"
+          && request.auth.token.email is string
+          && exists(/databases/$(database)/documents/staffInvites/$(request.auth.token.email))
+          && get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.active == true
+          && get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.email == request.auth.token.email
+          && request.resource.data.role == "advisor"
+          && request.resource.data.schoolId == get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.schoolId
+          && request.resource.data.clubId == get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email)).data.clubId
+          && request.resource.data.email == request.auth.token.email
+        )
+      );
       allow update, delete: if false;
     }
 
     match /schools/{schoolId} {
       allow get: if hasUser() && me().schoolId == schoolId;
       allow list: if false;
-      allow create: if schoolAdmin(schoolId)
+      allow create: if signedIn()
+        && request.auth.token.firebase.sign_in_provider == "google.com"
         && request.resource.data.schoolId == schoolId
-        && validText(request.resource.data.name, 60);
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.adminUid == request.auth.uid
+        && validText(request.resource.data.name, 60)
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "schoolAdmin"
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolId == schoolId
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolName == request.resource.data.name;
       allow update: if schoolAdmin(schoolId)
-        && request.resource.data.schoolId == resource.data.schoolId;
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.adminUid == resource.data.adminUid;
       allow delete: if false;
     }
 
