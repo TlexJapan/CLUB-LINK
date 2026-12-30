@@ -36,7 +36,7 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
   <h1>部活動を、もっと<br>つながる場所に。</h1>
   <p class="sub">学校の部活動のお知らせや予定を、ここから確認できます。</p>
   <div class="field"><label for="userName">名前</label><input id="userName" maxlength="24" placeholder="名前を入力してください" required></div>
-  <div class="field"><label for="clubJoinCode">部活動の参加コード</label><input id="clubJoinCode" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" placeholder="顧問から受け取った6桁のコード" required></div><p class="fine">参加コードから学校・部活動を確認し、顧問に参加申請を送ります。</p>
+  <div class="field"><label for="clubJoinCode">部活動の参加コード</label><input id="clubJoinCode" inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]{12}" placeholder="顧問から受け取った12桁のコード" required></div><p class="fine">参加コードから学校・部活動を確認し、顧問に参加申請を送ります。</p>
   <button class="primary" type="submit">ログインしてはじめる　→</button>
   <p class="fine">部員ログインと部活動管理者の本人確認・権限設定は次の工程で接続します。</p><button class="teacher-link" type="button" id="clubManagerEntry">部活動管理者ログインはこちら →</button><button class="teacher-link" type="button" id="teacherEntry">学校管理者・学校登録はこちら →</button>
  </form>
@@ -213,9 +213,9 @@ $("#setupForm").addEventListener("submit",async e=>{
 $("#loginForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const name=$("#userName").value.trim(),code=$("#clubJoinCode").value.trim();
-  if(!name||!/^\d{6}$/.test(code)){alert("名前と6桁の参加コードを入力してください。");return;}
+  if(!name||!/^\d{6}$/.test(code)){alert("名前と12桁の参加コードを入力してください。");return;}
   try{
-    if(!auth.currentUser||!auth.currentUser.isAnonymous)await auth.signInAnonymously();
+    if(!auth.currentUser||!auth.currentUser.isAnonymous){if(auth.currentUser)await auth.signOut();await auth.signInAnonymously();}
     const u=auth.currentUser;
     const memberSnap=await db.collection("memberAccounts").doc(u.uid).get();
     if(memberSnap.exists){
@@ -232,7 +232,10 @@ $("#loginForm").addEventListener("submit",async e=>{
   }
 });
 async function submitApplication(name,code){
-  await db.collection("applications").doc(auth.currentUser.uid).set({uid:auth.currentUser.uid,name,joinCode:code,status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  const codeSnap=await db.collection("joinCodes").doc(code).get();
+  if(!codeSnap.exists||!codeSnap.data().active)throw new Error("参加コードが無効です。");
+  const codeData=codeSnap.data();
+  await db.collection("applications").doc(auth.currentUser.uid).set({uid:auth.currentUser.uid,name,joinCode:code,clubId:codeData.clubId,schoolId:codeData.schoolId,status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   alert("参加申請を送信しました。顧問の承認をお待ちください。");
 }
 async function loadMemberSession(u){
@@ -293,10 +296,10 @@ function renderClubAdmin(page){
  c.innerHTML=h;
  const ff=$("#clubForumForm");if(ff)ff.addEventListener("submit",async e=>{e.preventDefault();try{await createPost(activeClubId,"forumPosts",$("#clubForumTitle").value.trim(),$("#clubForumBody").value.trim());ff.reset();}catch(err){roleError(err);}});
  const pf=$("#clubPostForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();try{await createPost(activeClubId,page,$("#clubPostTitle").value.trim(),$("#clubPostBody").value.trim(),{date:$("#clubPostDate")?.value||""});pf.reset();alert("公開しました。");}catch(err){roleError(err);}});
- const issue=$("#issueCode");if(issue)issue.addEventListener("click",async()=>{try{const code=String(Math.floor(100000+Math.random()*900000));await db.collection("joinCodes").doc(code).set({code,clubId:activeClubId,schoolId,active:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});$("#codeBox").textContent="参加コード："+code+"（部員に共有してください）";}catch(err){roleError(err);}});
+ const issue=$("#issueCode");if(issue)issue.addEventListener("click",async()=>{try{const code=String(Math.floor(100000000000+Math.random()*900000000000));const clubRef=db.collection("clubs").doc(activeClubId),clubSnap=await clubRef.get(),old=clubSnap.data()?.activeJoinCode;if(old)await db.collection("joinCodes").doc(old).update({active:false});await db.collection("joinCodes").doc(code).set({code,clubId:activeClubId,schoolId,active:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});await clubRef.update({activeJoinCode:code});$("#codeBox").textContent="参加コード："+code+"（部員に共有してください）";}catch(err){roleError(err);}});
  c.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",async()=>{try{const id=b.dataset.approve,appRef=db.collection("applications").doc(id),app=await appRef.get();if(!app.exists)return;const d=app.data();await db.runTransaction(async tx=>{tx.update(appRef,{status:"approved",reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});tx.set(col(activeClubId,"members").doc(id),{uid:id,name:d.name,status:"active",createdAt:firebase.firestore.FieldValue.serverTimestamp()});tx.set(db.collection("memberAccounts").doc(id),{uid:id,name:d.name,clubId:activeClubId,schoolId,status:"active",createdAt:firebase.firestore.FieldValue.serverTimestamp()});});}catch(err){roleError(err);}}));
  c.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",async()=>{try{await db.collection("applications").doc(b.dataset.reject).update({status:"rejected",reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});}catch(err){roleError(err);}}));
- c.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",async()=>{try{await col(activeClubId,"members").doc(b.dataset.remove).delete();}catch(err){roleError(err);}}));
+ c.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",async()=>{try{await db.runTransaction(async tx=>{tx.delete(col(activeClubId,"members").doc(b.dataset.remove));tx.delete(db.collection("memberAccounts").doc(b.dataset.remove));});}catch(err){roleError(err);}}));
 }
 function subscribeSchoolClubs(){
   const unsub=db.collection("clubs").where("schoolId","==",schoolId).onSnapshot(snap=>{clubRecords=snap.docs.map(d=>({id:d.id,...d.data()}));schoolClubs=clubRecords.map(x=>x.name);if(currentRole==="schoolAdmin")renderAdmin(window.schoolAdminPage||"overview");},roleError);
