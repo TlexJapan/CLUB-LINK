@@ -36,7 +36,7 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
   <h1>部活動を、もっと<br>つながる場所に。</h1>
   <p class="sub">学校の部活動のお知らせや予定を、ここから確認できます。</p>
   <div class="field"><label for="userName">名前</label><input id="userName" maxlength="24" placeholder="名前を入力してください" required></div>
-  <div class="field"><label for="clubSelect">参加している部活動</label><select id="clubSelect"><option value="吹奏楽部">吹奏楽部</option><option value="野球部">野球部</option><option value="サッカー部">サッカー部</option><option value="バスケットボール部">バスケットボール部</option><option value="陸上部">陸上部</option><option value="美術部">美術部</option><option value="その他">その他</option></select></div>
+  <div class="field"><label for="clubJoinCode">部活動の参加コード</label><input id="clubJoinCode" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" placeholder="顧問から受け取った6桁のコード" required></div><p class="fine">参加コードから学校・部活動を確認し、顧問に参加申請を送ります。</p>
   <button class="primary" type="submit">ログインしてはじめる　→</button>
   <p class="fine">部員ログインと部活動管理者の本人確認・権限設定は次の工程で接続します。</p><button class="teacher-link" type="button" id="clubManagerEntry">部活動管理者ログインはこちら →</button><button class="teacher-link" type="button" id="teacherEntry">学校管理者・学校登録はこちら →</button>
  </form>
@@ -114,11 +114,14 @@ const db = firebase.firestore();
 const googleProvider = new firebase.auth.GoogleAuthProvider();
 const $=s=>document.querySelector(s);
 let user={name:"",club:""},school=null,clubManager=null;
-let forumPosts=[];
-let clubJoinRequests=[];
-let clubMembers=[];
-let clubAccessCodes={};
+let forumPosts=[],clubJoinRequests=[],clubMembers=[],clubAccessCodes={};
 let schoolClubs=["吹奏楽部","野球部","サッカー部","バスケットボール部","陸上部","美術部"];
+function readStored(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback;}catch(e){return fallback;}}
+function saveData(){try{localStorage.setItem("clubLinkData",JSON.stringify({forumPosts,clubJoinRequests,clubMembers,clubAccessCodes,schoolClubs,school}));}catch(e){}}
+function saveSession(role){try{localStorage.setItem("clubLinkSession",JSON.stringify({role,user,school,clubManager}));}catch(e){}}
+function clearSession(){try{localStorage.removeItem("clubLinkSession");}catch(e){}}
+const storedData=readStored("clubLinkData",{});
+forumPosts=storedData.forumPosts||[];clubJoinRequests=storedData.clubJoinRequests||[];clubMembers=storedData.clubMembers||[];clubAccessCodes=storedData.clubAccessCodes||{};schoolClubs=storedData.schoolClubs||schoolClubs;school=storedData.school||null;
 const iconFor=club=>({"吹奏楽部":"🎺","野球部":"⚾","サッカー部":"⚽","バスケットボール部":"🏀","陸上部":"🏃","美術部":"🎨"}[club]||"🏫");
 function applyTheme(theme){document.body.classList.toggle("dark-theme",theme==="dark");const b=$("#themeToggle");if(b){b.textContent=theme==="dark"?"☀ ライト":"🌙 ダーク";b.setAttribute("aria-label",theme==="dark"?"ライトテーマに切り替える":"ダークテーマに切り替える");}try{localStorage.setItem("clubLinkTheme",theme);}catch(e){}}
 const savedTheme=(()=>{try{return localStorage.getItem("clubLinkTheme");}catch(e){return null;}})();
@@ -141,16 +144,16 @@ $("#teacherEntry").addEventListener("click",async()=>{
 });
 $("#clubManagerEntry").addEventListener("click",()=>{const sel=$("#clubManagerSelect");sel.innerHTML=schoolClubs.map(x=>'<option value="'+x+'">'+x+'</option>').join("");showView("clubLoginView");});
 $("#clubManagerBack").addEventListener("click",()=>showView("loginView"));
-$("#clubLoginForm").addEventListener("submit",e=>{e.preventDefault();clubManager={name:$("#clubManagerName").value.trim(),club:$("#clubManagerSelect").value};if(!clubManager.name)return;user={name:clubManager.name,club:clubManager.club+" 管理"};syncProfile();$("#clubManagerTitle").textContent=clubManager.club+" 管理";$("#clubManagerWelcome").textContent=clubManager.name+" さん｜この部活動のみを管理できます";showView("clubManagerView");renderClubAdmin("overview");});
+$("#clubLoginForm").addEventListener("submit",e=>{e.preventDefault();clubManager={name:$("#clubManagerName").value.trim(),club:$("#clubManagerSelect").value};if(!clubManager.name)return;user={name:clubManager.name,club:clubManager.club+" 管理"};saveSession("clubManager");syncProfile();$("#clubManagerTitle").textContent=clubManager.club+" 管理";$("#clubManagerWelcome").textContent=clubManager.name+" さん｜この部活動のみを管理できます";showView("clubManagerView");renderClubAdmin("overview");});
 $("#backToLogin").addEventListener("click",()=>showView("loginView"));
-$("#setupForm").addEventListener("submit",e=>{e.preventDefault();school={name:$("#schoolName").value.trim(),area:$("#schoolArea").value.trim(),teacher:$("#teacherName").value.trim(),role:$("#teacherRole").value};if(!school.name||!school.teacher)return;$("#dashSchool").textContent=school.name+" 管理ダッシュボード";$("#dashWelcome").textContent=school.teacher+" さん｜"+school.role+(school.area?" · "+school.area:"");user={name:school.teacher,club:school.name+" 管理"};syncProfile();showView("teacherView");renderAdmin("overview");});
-$("#loginForm").addEventListener("submit",e=>{e.preventDefault();user.name=$("#userName").value.trim();user.club=$("#clubSelect").value;if(!user.name)return;syncProfile();showView("appView");render("home");});
+$("#setupForm").addEventListener("submit",e=>{e.preventDefault();school={name:$("#schoolName").value.trim(),area:$("#schoolArea").value.trim(),teacher:$("#teacherName").value.trim(),role:$("#teacherRole").value};if(!school.name||!school.teacher)return;saveData();$("#dashSchool").textContent=school.name+" 管理ダッシュボード";$("#dashWelcome").textContent=school.teacher+" さん｜"+school.role+(school.area?" · "+school.area:"");user={name:school.teacher,club:school.name+" 管理"};saveSession("schoolAdmin");syncProfile();showView("teacherView");renderAdmin("overview");});
+$("#loginForm").addEventListener("submit",e=>{e.preventDefault();const name=$("#userName").value.trim(),code=$("#clubJoinCode").value.trim();if(!name||!/^\\d{6}$/.test(code)){alert("名前と6桁の参加コードを入力してください。");return;}const club=Object.keys(clubAccessCodes).find(k=>clubAccessCodes[k]===code);if(!club){alert("参加コードが確認できません。顧問から受け取った最新のコードを確認してください。");return;}if(clubJoinRequests.some(x=>x.name===name&&x.club===club&&x.status==="pending")){alert("この名前での参加申請はすでに送信されています。顧問の承認をお待ちください。");return;}if(clubMembers.some(x=>x.name===name&&x.club===club)){alert("この名前はすでに部員として登録されています。");return;}clubJoinRequests.push({id:String(Date.now()),name,club,status:"pending"});saveData();alert(club+"への参加申請を送信しました。顧問の承認後に利用できます。");$("#loginForm").reset();});
 $("#avatarButton").addEventListener("click",()=>$("#profilePanel").classList.add("open"));
 $("#closeProfile").addEventListener("click",()=>$("#profilePanel").classList.remove("open"));
 $("#profilePanel").addEventListener("click",e=>{if(e.target===$("#profilePanel"))$("#profilePanel").classList.remove("open");});
 $("#editProfile").addEventListener("click",()=>{const n=prompt("表示する名前",user.name);if(n&&n.trim()){user.name=n.trim();syncProfile();}});
 $("#myActivity").addEventListener("click",()=>alert("現在の所属部活動："+user.club));
-$("#logout").addEventListener("click",()=>{user={name:"",club:""};school=null;clubManager=null;syncProfile();$("#profilePanel").classList.remove("open");showView("loginView");});
+$("#logout").addEventListener("click",()=>{user={name:"",club:""};school=null;clubManager=null;clearSession();syncProfile();$("#profilePanel").classList.remove("open");showView("loginView");});
 $("#nav").addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(b)render(b.dataset.page);});
 function render(page){
 document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
@@ -173,9 +176,9 @@ if(["notices","schedule","events"].includes(page)){const names={notices:["お知
 if(page==="forum")h='<div class="admin-row"><h2>学校全体のフォーラム</h2><span class="role-tag">全ての部活動</span></div><form class="forum-form" id="schoolForumForm"><select id="schoolForumClub">'+schoolClubs.map(x=>'<option>'+x+'</option>').join("")+'</select><input id="schoolForumTitle" placeholder="投稿タイトル（例：明日の集合について）" required><textarea id="schoolForumBody" placeholder="集合時間・場所・持ち物などを入力" required></textarea><button class="small-primary" type="submit">投稿する</button></form><div id="schoolForumFeed">'+renderForum("",true)+'</div>';
 if(page==="staff")h='<div class="admin-row"><h2>先生・顧問の管理</h2><span class="role-tag">学校管理者のみ</span></div><div class="card" style="margin-top:14px"><strong>'+school.teacher+'</strong><p class="sub">'+school.role+' · 学校全体の管理</p></div><div class="card empty">部活動ごとの顧問招待・権限設定はFirebase連携時に追加します。</div>';
 c.innerHTML=h;
-const add=$("#addClub");if(add)add.addEventListener("click",()=>{const v=prompt("追加する部活動名");if(v&&v.trim()){schoolClubs.push(v.trim());renderAdmin("clubs");}});
+const add=$("#addClub");if(add)add.addEventListener("click",()=>{const v=prompt("追加する部活動名");if(v&&v.trim()){schoolClubs.push(v.trim());saveData();renderAdmin("clubs");}});
 const pf=$("#postForm");if(pf)pf.addEventListener("submit",e=>{e.preventDefault();$("#postResult").textContent="入力内容を受け付けました（デモ）。Firebase連携後に共有されます。";});
-const sf=$("#schoolForumForm");if(sf)sf.addEventListener("submit",e=>{e.preventDefault();forumPosts.unshift({club:$("#schoolForumClub").value,title:$("#schoolForumTitle").value.trim(),body:$("#schoolForumBody").value.trim(),author:school.teacher,date:new Date().toLocaleString("ja-JP")});$("#schoolForumFeed").innerHTML=renderForum("",true);sf.reset();});
+const sf=$("#schoolForumForm");if(sf)sf.addEventListener("submit",e=>{e.preventDefault();forumPosts.unshift({club:$("#schoolForumClub").value,title:$("#schoolForumTitle").value.trim(),body:$("#schoolForumBody").value.trim(),author:school.teacher,date:new Date().toLocaleString("ja-JP")});saveData();$("#schoolForumFeed").innerHTML=renderForum("",true);sf.reset();});
 }
 
 function renderForum(club,all){const posts=forumPosts.filter(p=>all||p.club===club);if(!posts.length)return '<div class="card empty">まだ投稿はありません。顧問・管理者からの連絡がここにカード形式で表示されます。</div>';return posts.map(p=>'<article class="forum-post"><div class="forum-meta"><span class="forum-tag">'+p.club+'</span><span>'+p.author+'</span><time>'+p.date+'</time></div><h3>'+p.title+'</h3><p>'+p.body+'</p></article>').join("");}
@@ -190,14 +193,23 @@ if(page==="members"){
  h='<div class="admin-row"><h2>参加コード</h2><span class="role-tag">部員の参加申請用</span></div><div class="card" style="margin-top:14px"><p class="sub" style="margin-bottom:8px">このコードを知っている生徒が、部活動への参加を申請できます。</p><div style="font-size:27px;font-weight:850;letter-spacing:.12em;color:var(--blue);margin:10px 0" id="clubAccessCode">'+code+'</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="small-primary" id="issueClubCode">コードを発行・再発行</button><button class="outline-btn" id="revokeClubCode">無効にする</button></div><p class="fine">コードを再発行すると、以前のコードは使えなくなります。現在は画面上のデモで、実際の申請認証にはまだ接続されていません。</p></div><div class="section-title"><h2>参加申請 <span class="role-tag">'+requests.length+'件</span></h2></div><div class="admin-list">'+(requests.length?requests.map(x=>'<div class="admin-item"><div><strong>'+x.name+'</strong><small>参加申請中</small></div><div style="display:flex;gap:6px"><button class="small-primary" data-approve="'+x.id+'">承認</button><button class="outline-btn" data-reject="'+x.id+'">却下</button></div></div>').join(""):'<div class="card empty">新しい参加申請はありません。</div>')+'</div><div class="section-title"><h2>現在の部員 <span class="role-tag">'+members.length+'人</span></h2></div><div class="admin-list">'+(members.length?members.map(x=>'<div class="admin-item"><div><strong>'+x.name+'</strong><small>参加承認済み</small></div><button class="outline-btn" data-remove-member="'+x.id+'">部員から外す</button></div>').join(""):'<div class="card empty">承認済みの部員はまだいません。</div>')+'</div>';
 }
 c.innerHTML=h;
-const issue=$("#issueClubCode");if(issue)issue.addEventListener("click",()=>{clubAccessCodes[clubManager.club]=String(Math.floor(100000+Math.random()*900000));renderClubAdmin("members");});
-const revoke=$("#revokeClubCode");if(revoke)revoke.addEventListener("click",()=>{delete clubAccessCodes[clubManager.club];renderClubAdmin("members");});
-c.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",()=>{const x=clubJoinRequests.find(v=>v.id===b.dataset.approve);if(x){x.status="approved";clubMembers.push({id:x.id,name:x.name,club:x.club});renderClubAdmin("members");}}));
-c.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",()=>{const x=clubJoinRequests.find(v=>v.id===b.dataset.reject);if(x){x.status="rejected";renderClubAdmin("members");}}));
-c.querySelectorAll("[data-remove-member]").forEach(b=>b.addEventListener("click",()=>{clubMembers=clubMembers.filter(v=>v.id!==b.dataset.removeMember);renderClubAdmin("members");}));
-const f=$("#clubForumForm");if(f)f.addEventListener("submit",e=>{e.preventDefault();forumPosts.unshift({club:clubManager.club,title:$("#clubForumTitle").value.trim(),body:$("#clubForumBody").value.trim(),author:clubManager.name,date:new Date().toLocaleString("ja-JP")});$("#clubForumFeed").innerHTML=renderForum(clubManager.club,false);f.reset();});}
+const issue=$("#issueClubCode");if(issue)issue.addEventListener("click",()=>{clubAccessCodes[clubManager.club]=String(Math.floor(100000+Math.random()*900000));saveData();renderClubAdmin("members");});
+const revoke=$("#revokeClubCode");if(revoke)revoke.addEventListener("click",()=>{delete clubAccessCodes[clubManager.club];saveData();renderClubAdmin("members");});
+c.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",()=>{const x=clubJoinRequests.find(v=>v.id===b.dataset.approve);if(x){x.status="approved";clubMembers.push({id:x.id,name:x.name,club:x.club});saveData();renderClubAdmin("members");}}));
+c.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",()=>{const x=clubJoinRequests.find(v=>v.id===b.dataset.reject);if(x){x.status="rejected";saveData();renderClubAdmin("members");}}));
+c.querySelectorAll("[data-remove-member]").forEach(b=>b.addEventListener("click",()=>{clubMembers=clubMembers.filter(v=>v.id!==b.dataset.removeMember);saveData();renderClubAdmin("members");}));
+const f=$("#clubForumForm");if(f)f.addEventListener("submit",e=>{e.preventDefault();forumPosts.unshift({club:clubManager.club,title:$("#clubForumTitle").value.trim(),body:$("#clubForumBody").value.trim(),author:clubManager.name,date:new Date().toLocaleString("ja-JP")});saveData();$("#clubForumFeed").innerHTML=renderForum(clubManager.club,false);f.reset();});}
 $("#clubDashNav").addEventListener("click",e=>{const b=e.target.closest("button[data-club-admin]");if(b)renderClubAdmin(b.dataset.clubAdmin);});
-syncProfile();
+const restoredSession=readStored("clubLinkSession",null);
+if(restoredSession&&restoredSession.role){
+ user=restoredSession.user||{name:"",club:""};
+ school=restoredSession.school||school;
+ clubManager=restoredSession.clubManager||null;
+ syncProfile();
+ if(restoredSession.role==="clubManager"&&clubManager){$("#clubManagerTitle").textContent=clubManager.club+" 管理";$("#clubManagerWelcome").textContent=clubManager.name+" さん｜この部活動のみを管理できます";showView("clubManagerView");renderClubAdmin("overview");}
+ else if(restoredSession.role==="schoolAdmin"&&school){$("#dashSchool").textContent=school.name+" 管理ダッシュボード";$("#dashWelcome").textContent=school.teacher+" さん｜"+school.role+(school.area?" · "+school.area:"");showView("teacherView");renderAdmin("overview");}
+ else clearSession();
+}else syncProfile();
 </script>
 </body>
 </html>
