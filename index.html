@@ -62,7 +62,7 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
 </main>
 <main id="clubManagerView" class="shell hidden">
  <div class="dash-head"><div class="eyebrow" style="color:#cbd9ff">CLUB MANAGEMENT</div><h1 id="clubManagerTitle">部活動管理</h1><p id="clubManagerWelcome"></p></div>
- <div class="dash-nav" id="clubDashNav"><button class="active" data-club-admin="overview">概要</button><button data-club-admin="forum">フォーラム投稿</button><button data-club-admin="notices">お知らせ</button><button data-club-admin="schedule">練習日程</button><button data-club-admin="events">大会・イベント</button></div>
+ <div class="dash-nav" id="clubDashNav"><button class="active" data-club-admin="overview">概要</button><button data-club-admin="forum">フォーラム投稿</button><button data-club-admin="notices">お知らせ</button><button data-club-admin="schedule">練習日程</button><button data-club-admin="events">大会・イベント</button><button data-club-admin="members">部員管理</button></div>
  <section id="clubDashboardContent"></section><div class="footer">CLUB LINK · CLUB MANAGER</div>
 </main><main id="setupView" class="setup-wrap hidden">
  <form class="setup-card" id="setupForm">
@@ -115,6 +115,9 @@ const googleProvider = new firebase.auth.GoogleAuthProvider();
 const $=s=>document.querySelector(s);
 let user={name:"",club:""},school=null,clubManager=null;
 let forumPosts=[];
+let clubJoinRequests=[];
+let clubMembers=[];
+let clubAccessCodes={};
 let schoolClubs=["吹奏楽部","野球部","サッカー部","バスケットボール部","陸上部","美術部"];
 const iconFor=club=>({"吹奏楽部":"🎺","野球部":"⚾","サッカー部":"⚽","バスケットボール部":"🏀","陸上部":"🏃","美術部":"🎨"}[club]||"🏫");
 function applyTheme(theme){document.body.classList.toggle("dark-theme",theme==="dark");const b=$("#themeToggle");if(b){b.textContent=theme==="dark"?"☀ ライト":"🌙 ダーク";b.setAttribute("aria-label",theme==="dark"?"ライトテーマに切り替える":"ダークテーマに切り替える");}try{localStorage.setItem("clubLinkTheme",theme);}catch(e){}}
@@ -180,7 +183,19 @@ function renderClubAdmin(page){document.querySelectorAll("#clubDashNav button").
 if(page==="overview")h='<div class="section-title"><h2>'+clubManager.club+' の管理</h2></div><div class="grid"><div class="card"><div class="club-icon">'+iconFor(clubManager.club)+'</div><h3>'+clubManager.club+'</h3><p class="sub">担当部活動の情報だけを管理できます。</p></div><div class="card"><div class="club-icon">📣</div><h3>フォーラム</h3><p class="sub">集合時間や練習連絡をカードで共有。</p></div></div><div class="section-title"><h2>最近のフォーラム投稿</h2></div>'+renderForum(clubManager.club,false);
 if(page==="forum")h='<div class="admin-row"><h2>'+clubManager.club+' のフォーラム</h2><span class="role-tag">担当部活動のみ</span></div><form class="forum-form" id="clubForumForm"><input id="clubForumTitle" placeholder="投稿タイトル（例：明日の集合について）" required><textarea id="clubForumBody" placeholder="例：明日は8時30分に部室前へ集合してください。持ち物も忘れずに。" required></textarea><button class="small-primary" type="submit">フォーラムに投稿</button></form><div id="clubForumFeed">'+renderForum(clubManager.club,false)+'</div>';
 if(["notices","schedule","events"].includes(page)){const label={notices:"お知らせ",schedule:"練習日程",events:"大会・イベント"}[page];h='<div class="card empty">'+label+'の管理画面です。保存機能はFirebase連携時に追加します。</div>';}
-c.innerHTML=h;const f=$("#clubForumForm");if(f)f.addEventListener("submit",e=>{e.preventDefault();forumPosts.unshift({club:clubManager.club,title:$("#clubForumTitle").value.trim(),body:$("#clubForumBody").value.trim(),author:clubManager.name,date:new Date().toLocaleString("ja-JP")});$("#clubForumFeed").innerHTML=renderForum(clubManager.club,false);f.reset();});}
+if(page==="members"){
+ const code=clubAccessCodes[clubManager.club]||"未発行";
+ const requests=clubJoinRequests.filter(x=>x.club===clubManager.club&&x.status==="pending");
+ const members=clubMembers.filter(x=>x.club===clubManager.club);
+ h='<div class="admin-row"><h2>参加コード</h2><span class="role-tag">部員の参加申請用</span></div><div class="card" style="margin-top:14px"><p class="sub" style="margin-bottom:8px">このコードを知っている生徒が、部活動への参加を申請できます。</p><div style="font-size:27px;font-weight:850;letter-spacing:.12em;color:var(--blue);margin:10px 0" id="clubAccessCode">'+code+'</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="small-primary" id="issueClubCode">コードを発行・再発行</button><button class="outline-btn" id="revokeClubCode">無効にする</button></div><p class="fine">コードを再発行すると、以前のコードは使えなくなります。現在は画面上のデモで、実際の申請認証にはまだ接続されていません。</p></div><div class="section-title"><h2>参加申請 <span class="role-tag">'+requests.length+'件</span></h2></div><div class="admin-list">'+(requests.length?requests.map(x=>'<div class="admin-item"><div><strong>'+x.name+'</strong><small>参加申請中</small></div><div style="display:flex;gap:6px"><button class="small-primary" data-approve="'+x.id+'">承認</button><button class="outline-btn" data-reject="'+x.id+'">却下</button></div></div>').join(""):'<div class="card empty">新しい参加申請はありません。</div>')+'</div><div class="section-title"><h2>現在の部員 <span class="role-tag">'+members.length+'人</span></h2></div><div class="admin-list">'+(members.length?members.map(x=>'<div class="admin-item"><div><strong>'+x.name+'</strong><small>参加承認済み</small></div><button class="outline-btn" data-remove-member="'+x.id+'">部員から外す</button></div>').join(""):'<div class="card empty">承認済みの部員はまだいません。</div>')+'</div>';
+}
+c.innerHTML=h;
+const issue=$("#issueClubCode");if(issue)issue.addEventListener("click",()=>{clubAccessCodes[clubManager.club]=String(Math.floor(100000+Math.random()*900000));renderClubAdmin("members");});
+const revoke=$("#revokeClubCode");if(revoke)revoke.addEventListener("click",()=>{delete clubAccessCodes[clubManager.club];renderClubAdmin("members");});
+c.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",()=>{const x=clubJoinRequests.find(v=>v.id===b.dataset.approve);if(x){x.status="approved";clubMembers.push({id:x.id,name:x.name,club:x.club});renderClubAdmin("members");}}));
+c.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",()=>{const x=clubJoinRequests.find(v=>v.id===b.dataset.reject);if(x){x.status="rejected";renderClubAdmin("members");}}));
+c.querySelectorAll("[data-remove-member]").forEach(b=>b.addEventListener("click",()=>{clubMembers=clubMembers.filter(v=>v.id!==b.dataset.removeMember);renderClubAdmin("members");}));
+const f=$("#clubForumForm");if(f)f.addEventListener("submit",e=>{e.preventDefault();forumPosts.unshift({club:clubManager.club,title:$("#clubForumTitle").value.trim(),body:$("#clubForumBody").value.trim(),author:clubManager.name,date:new Date().toLocaleString("ja-JP")});$("#clubForumFeed").innerHTML=renderForum(clubManager.club,false);f.reset();});}
 $("#clubDashNav").addEventListener("click",e=>{const b=e.target.closest("button[data-club-admin]");if(b)renderClubAdmin(b.dataset.clubAdmin);});
 syncProfile();
 </script>
