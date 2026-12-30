@@ -223,7 +223,7 @@ $("#loginForm").addEventListener("submit",async e=>{
       activeClubId=m.clubId;user={name:m.name||name,club:clubSnap.data().name};currentRole="member";syncProfile();showView("appView");listenClub(activeClubId);render("home");return;
     }
     const appRef=db.collection("applications").doc(u.uid),appSnap=await appRef.get();
-    if(appSnap.exists&&appSnap.data().status==="pending"){alert("参加申請は送信済みです。顧問の承認をお待ちください。");return;}
+    if(appSnap.exists&&appSnap.data().status==="pending"){watchMemberApproval(u);alert("参加申請は送信済みです。顧問の承認をお待ちください。");return;}
     await submitApplication(name,code);watchMemberApproval(u);
   }catch(err){
     if(err.code==="permission-denied"){alert("参加コードを確認できません。コードまたはFirebaseルールを確認してください。");return;}
