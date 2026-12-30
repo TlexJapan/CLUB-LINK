@@ -20,9 +20,10 @@ let schoolRegistrationRequested=false;
 let clubLinkStage="初期化";
 
 function showView(id){
- const routes={loginView:"/",clubLoginView:"/",setupView:"/",appView:"/student/",clubManagerView:"/advisor/",teacherView:"/admin/"};
+ const basePath=location.pathname.replace(/(?:student|advisor|admin)\/?$/,"").replace(/index\.html$/,"");
+ const routes={loginView:basePath,clubLoginView:basePath,setupView:basePath,appView:basePath+"student/",clubManagerView:basePath+"advisor/",teacherView:basePath+"admin/"};
  const target=document.getElementById(id);
- if(!target){const route=routes[id]||"/";if(location.pathname!==route&&!(route==="/"&&location.pathname==="/index.html"))location.href=route;return;}
+ if(!target){const route=routes[id]||basePath;if(location.pathname!==route&&!(route===basePath&&location.pathname===basePath+"index.html"))location.href=route;return;}
  document.querySelectorAll("main[id]").forEach(el=>el.classList.toggle("hidden",el.id!==id));
 }
 function clearListeners(){activeUnsubs.concat(dataUnsubs).forEach(fn=>{try{fn();}catch(e){}});activeUnsubs=[];dataUnsubs=[];}
