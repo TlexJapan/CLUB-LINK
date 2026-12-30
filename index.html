@@ -193,7 +193,7 @@ async function checkStaffInvite(u){
   await loadRole();
 }
 async function googleLogin(){
-  try{if(!auth.currentUser)await auth.signInWithPopup(googleProvider);await loadRole();}
+  try{await auth.signInWithPopup(googleProvider);await loadRole();}
   catch(e){roleError(e);}
 }
 $("#teacherEntry").addEventListener("click",googleLogin);
@@ -213,7 +213,7 @@ $("#setupForm").addEventListener("submit",async e=>{
 $("#loginForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const name=$("#userName").value.trim(),code=$("#clubJoinCode").value.trim();
-  if(!name||!/^\d{6}$/.test(code)){alert("名前と12桁の参加コードを入力してください。");return;}
+  if(!name||!/^\d{12}$/.test(code)){alert("名前と12桁の参加コードを入力してください。");return;}
   try{
     if(!auth.currentUser||!auth.currentUser.isAnonymous){if(auth.currentUser)await auth.signOut();await auth.signInAnonymously();}
     const u=auth.currentUser;
