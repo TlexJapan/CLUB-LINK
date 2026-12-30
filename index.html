@@ -1,12 +1,9 @@
 <!DOCTYPE html>
-<html lang="ja">
-<head>
+<html lang="ja"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f5f7fb">
-<title>CLUB LINK | 部活動ポータル</title>
+<meta name="theme-color" content="#f5f7fb"><title>ログイン | CLUB LINK</title>
 <link rel="stylesheet" href="./shared/styles.css">
-</head>
-<body>
+</head><body>
 <header class="topbar">
  <div class="brand"><span class="brandmark">C</span><span>CLUB LINK</span></div>
  <div class="topright"><span class="toplabel" id="headerLabel">部活動ポータル</span><button class="theme-toggle" id="themeToggle" type="button" aria-label="テーマを切り替える">🌙 ダーク</button><button class="avatar" id="avatarButton" aria-label="マイページを開く">?</button></div>
@@ -21,16 +18,7 @@
   <button class="primary" type="submit">ログインしてはじめる　→</button>
   <p class="fine">部員は参加コードで申請できます。顧問は学校管理者からの招待が必要です。</p><button class="teacher-link" type="button" id="clubManagerEntry">部活動管理者ログインはこちら →</button><button class="teacher-link" type="button" id="teacherEntry">学校管理者・学校登録はこちら →</button>
  </form>
-</main>
-<main id="appView" class="shell hidden">
- <div class="nav" id="nav">
-  <button class="active" data-page="home">ホーム</button><button data-page="notices">お知らせ</button><button data-page="schedule">練習日程</button><button data-page="events">大会・イベント</button><button data-page="forum">フォーラム</button>
- </div>
- <section id="pageContent"></section>
- <div class="footer">CLUB LINK · 部活動をつなぐ</div>
-</main>
-
-<main id="clubLoginView" class="setup-wrap hidden">
+</main><main id="clubLoginView" class="setup-wrap hidden">
  <form class="setup-card" id="clubLoginForm">
   <div class="eyebrow">CLUB MANAGER LOGIN</div><h1>部活動管理者ログイン</h1>
   <p class="sub">担当する部活動を選んでください。ログイン後は選択した部活動だけを管理できます。</p>
@@ -40,11 +28,6 @@
   <button class="teacher-link" type="button" id="clubManagerBack">← ログイン画面に戻る</button>
   <p class="fine">Googleログイン後、学校管理者から招待された担当部活動だけを管理できます。</p>
  </form>
-</main>
-<main id="clubManagerView" class="shell hidden">
- <div class="dash-head"><div class="eyebrow" style="color:#cbd9ff">CLUB MANAGEMENT</div><h1 id="clubManagerTitle">部活動管理</h1><p id="clubManagerWelcome"></p></div>
- <div class="dash-nav" id="clubDashNav"><button class="active" data-club-admin="overview">概要</button><button data-club-admin="forum">フォーラム投稿</button><button data-club-admin="notices">お知らせ</button><button data-club-admin="schedule">練習日程</button><button data-club-admin="events">大会・イベント</button><button data-club-admin="members">部員管理</button></div>
- <section id="clubDashboardContent"></section><div class="footer">CLUB LINK · CLUB MANAGER</div>
 </main><main id="setupView" class="setup-wrap hidden">
  <form class="setup-card" id="setupForm">
   <div class="eyebrow">SCHOOL INITIAL SETUP</div><h1>学校を登録する</h1>
@@ -57,11 +40,6 @@
   <button class="teacher-link" type="button" id="backToLogin">← 部員ログインに戻る</button>
   <p class="fine">Googleログイン後、学校を新規作成できます。作成した人が最初の学校管理者になります。</p>
  </form>
-</main>
-<main id="teacherView" class="shell hidden">
- <div class="dash-head"><div class="eyebrow" style="color:#cbd9ff">SCHOOL MANAGEMENT</div><h1 id="dashSchool">学校管理ダッシュボード</h1><p id="dashWelcome">学校全体の部活動を管理します。</p></div>
- <div class="dash-nav" id="dashNav"><button class="active" data-admin="overview">概要</button><button data-admin="clubs">部活動管理</button><button data-admin="notices">お知らせ</button><button data-admin="schedule">練習日程</button><button data-admin="events">大会・イベント</button><button data-admin="forum">フォーラム</button><button data-admin="staff">先生・顧問</button></div>
- <section id="dashboardContent"></section><div class="footer">CLUB LINK · SCHOOL ADMIN</div>
 </main>
 <aside class="profile-panel" id="profilePanel">
  <div class="profile">
@@ -79,5 +57,4 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="./shared/app.js"></script>
-</body>
-</html>
+</body></html>
