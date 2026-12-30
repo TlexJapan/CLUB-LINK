@@ -97,7 +97,8 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
 </aside>
 <script>
 const $=s=>document.querySelector(s);
-let user={name:"",club:""},school=null,clubManager=null;\nlet forumPosts=[];
+let user={name:"",club:""},school=null,clubManager=null;
+let forumPosts=[];
 let schoolClubs=["吹奏楽部","野球部","サッカー部","バスケットボール部","陸上部","美術部"];
 const iconFor=club=>({"吹奏楽部":"🎺","野球部":"⚾","サッカー部":"⚽","バスケットボール部":"🏀","陸上部":"🏃","美術部":"🎨"}[club]||"🏫");
 function applyTheme(theme){document.body.classList.toggle("dark-theme",theme==="dark");const b=$("#themeToggle");if(b){b.textContent=theme==="dark"?"☀ ライト":"🌙 ダーク";b.setAttribute("aria-label",theme==="dark"?"ライトテーマに切り替える":"ダークテーマに切り替える");}try{localStorage.setItem("clubLinkTheme",theme);}catch(e){}}
