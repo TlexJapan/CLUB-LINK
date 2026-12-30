@@ -13,6 +13,8 @@ const auth = firebase.auth(), db = firebase.firestore();
 const googleProvider = new firebase.auth.GoogleAuthProvider();
 const authPersistenceReady = auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
 const $ = s => document.querySelector(s);
+function setText(selector,value){const el=$(selector);if(el)el.textContent=value;}
+function setValue(selector,value){const el=$(selector);if(el)el.value=value;}
 let user={name:"",club:""}, school=null, clubManager=null, profile=null, schoolId=null, activeClubId=null;
 let schoolClubs=[], clubRecords=[], forumPosts=[], clubJoinRequests=[], clubMembers=[], clubAccessCodes={};
 let activeUnsubs=[], dataUnsubs=[], currentRole=null, currentPage="home", memberApprovalUnsub=null;
@@ -95,7 +97,7 @@ async function loadRole(){
     const c=await db.collection("clubs").doc(activeClubId).get();
     if(!c.exists)throw new Error("担当部活動が見つかりません。");
     clubManager={name:user.name,club:c.data().name};user.club=clubManager.club+" 管理";syncProfile();
-    $("#clubManagerTitle").textContent=clubManager.club+" 管理";$("#clubManagerWelcome").textContent=user.name+" さん｜担当部活動";
+    setText("#clubManagerTitle",clubManager.club+" 管理");setText("#clubManagerWelcome",user.name+" さん｜担当部活動");
     showView("clubManagerView");listenClub(activeClubId);listenClubManagement(activeClubId);renderClubAdmin("overview");
   }else throw new Error("アカウントの権限が正しくありません。");
 }
@@ -114,7 +116,7 @@ async function googleLogin(){
   catch(e){roleError(e);}
 }
 async function schoolAdminLogin(){
-  try{await authPersistenceReady;schoolRegistrationRequested=true;sessionStorage.setItem("clubLinkSchoolRegistration","1");await auth.signInWithPopup(googleProvider);const u=auth.currentUser;if(!u)throw new Error("Googleログイン状態を確認できません。");const existing=await db.collection("users").doc(u.uid).get();if(!existing.exists){profile=null;$("#teacherName").value=u.displayName||"";$("#schoolName").value="";$("#googleAuthStatus").textContent="Googleアカウントで本人確認しました。学校情報を入力してください。";showView("setupView");}else{schoolRegistrationRequested=false;sessionStorage.removeItem("clubLinkSchoolRegistration");await loadRole();}}
+  try{await authPersistenceReady;schoolRegistrationRequested=true;sessionStorage.setItem("clubLinkSchoolRegistration","1");await auth.signInWithPopup(googleProvider);const u=auth.currentUser;if(!u)throw new Error("Googleログイン状態を確認できません。");const existing=await db.collection("users").doc(u.uid).get();if(!existing.exists){profile=null;setValue("#teacherName",u.displayName||"");setValue("#schoolName","");setText("#googleAuthStatus","Googleアカウントで本人確認しました。学校情報を入力してください。");showView("setupView");}else{schoolRegistrationRequested=false;sessionStorage.removeItem("clubLinkSchoolRegistration");await loadRole();}}
   catch(e){schoolRegistrationRequested=false;sessionStorage.removeItem("clubLinkSchoolRegistration");roleError(e);}
 }
 $("#teacherEntry")?.addEventListener("click",schoolAdminLogin);
@@ -235,10 +237,10 @@ function renderClubAdmin(page){
  if(["notices","schedule","events"].includes(page)){const labels={notices:["お知らせ","タイトル","本文"],schedule:["練習日程","予定名","内容・集合場所"],events:["大会・イベント","大会名","会場・詳細"]},n=labels[page];h='<h2>'+n[0]+'を登録</h2><form class="admin-form" id="clubPostForm"><input id="clubPostTitle" maxlength="100" placeholder="'+n[1]+'" required><textarea id="clubPostBody" maxlength="5000" placeholder="'+n[2]+'" required></textarea>'+(page==="schedule"||page==="events"?'<input id="clubPostDate" type="date">':"")+'<button class="small-primary">公開する</button></form>';}
  if(page==="members")h='<div class="admin-row"><h2>参加コード</h2><button class="small-primary" id="issueCode">コードを発行</button></div><div class="card" id="codeBox">コードはまだ発行されていません。</div><div class="section-title"><h2>参加申請</h2></div><div class="admin-list">'+(clubJoinRequests.filter(x=>x.status==="pending").map(x=>'<div class="admin-item"><div><strong>'+esc(x.name)+'</strong><small>参加申請中</small></div><div><button class="small-primary" data-approve="'+x.id+'">承認</button> <button class="outline-btn" data-reject="'+x.id+'">却下</button></div></div>').join("")||'<div class="card empty">申請はありません。</div>')+'</div><div class="section-title"><h2>部員</h2></div><div class="admin-list">'+(clubMembers.map(x=>'<div class="admin-item"><strong>'+esc(x.name)+'</strong><button class="outline-btn" data-remove="'+x.id+'">部員から外す</button></div>').join("")||'<div class="card empty">部員はいません。</div>')+'</div>';
  c.innerHTML=h;
- if(page==="members"){db.collection("clubSettings").doc(activeClubId).get().then(s=>{const code=s.data()?.activeJoinCode;if(code&&$("#codeBox"))$("#codeBox").textContent="現在の参加コード："+code;}).catch(roleError);}
+ if(page==="members"){db.collection("clubSettings").doc(activeClubId).get().then(s=>{const code=s.data()?.activeJoinCode;if(code)setText("#codeBox","現在の参加コード："+code);}).catch(roleError);}
  const ff=$("#clubForumForm");if(ff)ff.addEventListener("submit",async e=>{e.preventDefault();try{await createPost(activeClubId,"forumPosts",$("#clubForumTitle").value.trim(),$("#clubForumBody").value.trim());ff.reset();}catch(err){roleError(err);}});
  const pf=$("#clubPostForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();try{await createPost(activeClubId,page,$("#clubPostTitle").value.trim(),$("#clubPostBody").value.trim(),{date:$("#clubPostDate")?.value||""});pf.reset();alert("公開しました。");}catch(err){roleError(err);}});
- const issue=$("#issueCode");if(issue)issue.addEventListener("click",async()=>{try{const code=String(Math.floor(100000000000+Math.random()*900000000000));const settingsRef=db.collection("clubSettings").doc(activeClubId),settingsSnap=await settingsRef.get(),old=settingsSnap.data()?.activeJoinCode;if(old)await db.collection("joinCodes").doc(old).update({active:false});await db.collection("joinCodes").doc(code).set({code,clubId:activeClubId,schoolId,active:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});await settingsRef.set({clubId:activeClubId,schoolId,activeJoinCode:code,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});$("#codeBox").textContent="参加コード："+code+"（部員に共有してください）";}catch(err){roleError(err);}});
+ const issue=$("#issueCode");if(issue)issue.addEventListener("click",async()=>{try{const code=String(Math.floor(100000000000+Math.random()*900000000000));const settingsRef=db.collection("clubSettings").doc(activeClubId),settingsSnap=await settingsRef.get(),old=settingsSnap.data()?.activeJoinCode;if(old)await db.collection("joinCodes").doc(old).update({active:false});await db.collection("joinCodes").doc(code).set({code,clubId:activeClubId,schoolId,active:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});await settingsRef.set({clubId:activeClubId,schoolId,activeJoinCode:code,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});setText("#codeBox","参加コード："+code+"（部員に共有してください）");}catch(err){roleError(err);}});
  c.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",async()=>{try{const id=b.dataset.approve,appRef=db.collection("applications").doc(id),app=await appRef.get();if(!app.exists)return;const d=app.data();await db.runTransaction(async tx=>{tx.update(appRef,{status:"approved",reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});tx.set(col(activeClubId,"members").doc(id),{uid:id,name:d.name,status:"active",createdAt:firebase.firestore.FieldValue.serverTimestamp()});tx.set(db.collection("memberAccounts").doc(id),{uid:id,name:d.name,clubId:activeClubId,schoolId,status:"active",createdAt:firebase.firestore.FieldValue.serverTimestamp()});});}catch(err){roleError(err);}}));
  c.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",async()=>{try{await db.collection("applications").doc(b.dataset.reject).update({status:"rejected",reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});}catch(err){roleError(err);}}));
  c.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",async()=>{try{await db.runTransaction(async tx=>{tx.delete(col(activeClubId,"members").doc(b.dataset.remove));tx.delete(db.collection("memberAccounts").doc(b.dataset.remove));});}catch(err){roleError(err);}}));
@@ -256,9 +258,9 @@ auth.onAuthStateChanged(async ()=>{
     if(new URLSearchParams(location.search).get("setup")==="1"){
       const setupUser=await db.collection("users").doc(u.uid).get();
       profile=setupUser.exists?setupUser.data():null;
-      $("#teacherName").value=(profile&&profile.name)||u.displayName||"";
-      $("#schoolName").value=(profile&&profile.schoolName)||"";
-      $("#googleAuthStatus").textContent="管理者アカウントを確認しました。学校情報を登録してください。";
+      setValue("#teacherName",(profile&&profile.name)||u.displayName||"");
+      setValue("#schoolName",(profile&&profile.schoolName)||"");
+      setText("#googleAuthStatus","管理者アカウントを確認しました。学校情報を登録してください。");
       showView("setupView");
       return;
     }
