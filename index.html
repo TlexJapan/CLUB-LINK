@@ -140,7 +140,33 @@ $("#clubManagerEntry").addEventListener("click",()=>{const sel=$("#clubManagerSe
 $("#clubManagerBack").addEventListener("click",()=>showView("loginView"));
 $("#clubLoginForm").addEventListener("submit",e=>{e.preventDefault();clubManager={name:$("#clubManagerName").value.trim(),club:$("#clubManagerSelect").value};if(!clubManager.name)return;user={name:clubManager.name,club:clubManager.club+" 管理"};syncProfile();$("#clubManagerTitle").textContent=clubManager.club+" 管理";$("#clubManagerWelcome").textContent=clubManager.name+" さん｜この部活動のみを管理できます";showView("clubManagerView");renderClubAdmin("overview");});
 $("#backToLogin").addEventListener("click",()=>showView("loginView"));
-$("#setupForm").addEventListener("submit",e=>{e.preventDefault();school={name:$("#schoolName").value.trim(),area:$("#schoolArea").value.trim(),teacher:$("#teacherName").value.trim(),role:$("#teacherRole").value};if(!school.name||!school.teacher)return;$("#dashSchool").textContent=school.name+" 管理ダッシュボード";$("#dashWelcome").textContent=school.teacher+" さん｜"+school.role+(school.area?" · "+school.area:"");user={name:school.teacher,club:school.name+" 管理"};syncProfile();showView("teacherView");renderAdmin("overview");});
+$("#setupForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const currentUser=auth.currentUser;
+  if(!currentUser){alert("先にGoogleログインしてください。");return;}
+  const name=$("#schoolName").value.trim(), area=$("#schoolArea").value.trim(), teacher=$("#teacherName").value.trim(), role=$("#teacherRole").value;
+  if(!name||!teacher)return;
+  const submit=e.submitter||$("#setupForm button[type=submit]");
+  if(submit){submit.disabled=true;submit.textContent="学校情報を保存中…";}
+  try{
+    const doc=await db.collection("schools").add({
+      name,area,teacher,role,
+      ownerUid:currentUser.uid,
+      ownerEmail:currentUser.email||"",
+      createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    school={id:doc.id,name,area,teacher,role};
+    $("#dashSchool").textContent=school.name+" 管理ダッシュボード";
+    $("#dashWelcome").textContent=school.teacher+" さん｜"+school.role+(school.area?" · "+school.area:"");
+    user={name:school.teacher,club:school.name+" 管理"};syncProfile();showView("teacherView");renderAdmin("overview");
+  }catch(error){
+    console.error(error);
+    alert("学校情報を保存できませんでした。Firestoreのルールが未設定、または接続エラーの可能性があります。\n"+error.message);
+  }finally{
+    if(submit){submit.disabled=false;submit.textContent="学校を作成して管理画面へ →";}
+  }
+});
 $("#loginForm").addEventListener("submit",e=>{e.preventDefault();user.name=$("#userName").value.trim();user.club=$("#clubSelect").value;if(!user.name)return;syncProfile();showView("appView");render("home");});
 $("#avatarButton").addEventListener("click",()=>$("#profilePanel").classList.add("open"));
 $("#closeProfile").addEventListener("click",()=>$("#profilePanel").classList.remove("open"));
