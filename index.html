@@ -57,7 +57,7 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
   <div class="field"><label for="clubManagerSelect">担当する部活動</label><select id="clubManagerSelect"></select></div>
   <button class="primary" type="submit">この部活動を管理する →</button>
   <button class="teacher-link" type="button" id="clubManagerBack">← ログイン画面に戻る</button>
-  <p class="fine">部活動管理者のGoogle本人確認と担当部活動の権限確認は次の工程で接続します。</p>
+  <p class="fine">Googleログイン後、学校管理者から招待された担当部活動だけを管理できます。</p>
  </form>
 </main>
 <main id="clubManagerView" class="shell hidden">
@@ -72,7 +72,6 @@ body.dark-theme .welcome,body.dark-theme .dash-head{background:linear-gradient(1
   <div class="field"><label for="schoolName">学校名 *</label><input id="schoolName" maxlength="60" placeholder="例：〇〇中学校" required></div>
   <div class="field"><label for="schoolArea">所在地（市区町村まで・任意）</label><input id="schoolArea" maxlength="50" placeholder="例：岩手県一関市"></div>
   <div class="field"><label for="teacherName">学校管理者の表示名 *</label><input id="teacherName" maxlength="24" placeholder="例：山田先生" required></div>
-  <div class="field"><label for="teacherRole">担当区分</label><select id="teacherRole"><option>学校管理者</option><option>部活動担当教員</option></select></div>
   <button class="primary" type="submit">学校を作成して管理画面へ →</button>
   <button class="teacher-link" type="button" id="backToLogin">← 部員ログインに戻る</button>
   <p class="fine">学校管理者権限は事前に登録されたGoogleアカウントのみ有効です。</p>
