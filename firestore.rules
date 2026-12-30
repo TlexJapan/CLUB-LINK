@@ -67,14 +67,8 @@ service cloud.firestore {
       allow create: if hasUser() && me().role == "schoolAdmin"
         && request.resource.data.schoolId == me().schoolId
         && validText(request.resource.data.name, 60);
-      allow update: if (
-        schoolAdmin(resource.data.schoolId)
-        && request.resource.data.schoolId == resource.data.schoolId
-      ) || (
-        hasUser() && me().role == "advisor" && me().clubId == clubId
-        && me().schoolId == resource.data.schoolId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["activeJoinCode"])
-      );
+      allow update: if schoolAdmin(resource.data.schoolId)
+        && request.resource.data.schoolId == resource.data.schoolId;
       allow delete: if hasUser() && me().role == "schoolAdmin"
         && me().schoolId == resource.data.schoolId;
 
@@ -128,6 +122,18 @@ service cloud.firestore {
         allow delete: if clubStaff(clubId)
           || (clubMember(clubId) && resource.data.authorUid == request.auth.uid);
       }
+    }
+
+    // Join-code settings are staff-only; ordinary members cannot read the active code.
+    match /clubSettings/{clubId} {
+      allow get: if clubStaff(clubId);
+      allow list: if false;
+      allow create, update: if clubStaff(clubId)
+        && request.resource.data.clubId == clubId
+        && request.resource.data.schoolId == clubData(clubId).schoolId
+        && request.resource.data.activeJoinCode is string
+        && request.resource.data.activeJoinCode.matches("^[0-9]{12}$");
+      allow delete: if clubStaff(clubId);
     }
 
     // Only point-lookups are allowed. Codes are 12-digit random values.
