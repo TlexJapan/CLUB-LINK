@@ -146,11 +146,10 @@ function listenClub(clubId){
 }
 function listenClubManagement(clubId){
   stopData();
-  const subs=[
-    ["applications",snap=>{clubJoinRequests=snap.docs.map(d=>({id:d.id,...d.data()}));if(currentRole==="advisor")renderClubAdmin("members");}],
-    ["members",snap=>{clubMembers=snap.docs.map(d=>({id:d.id,...d.data()}));if(currentRole==="advisor")renderClubAdmin("members");}]
-  ];
-  subs.forEach(([name,cb])=>dataUnsubs.push(col(clubId,name).orderBy("createdAt","desc").onSnapshot(cb,roleError)));
+  const appSub=db.collection("applications").where("clubId","==",clubId).onSnapshot(snap=>{clubJoinRequests=snap.docs.map(d=>({id:d.id,...d.data()}));if(currentRole==="advisor")renderClubAdmin("members");},roleError);
+  dataUnsubs.push(appSub);
+  const memSub=col(clubId,"members").orderBy("createdAt","desc").onSnapshot(snap=>{clubMembers=snap.docs.map(d=>({id:d.id,...d.data()}));if(currentRole==="advisor")renderClubAdmin("members");},roleError);
+  dataUnsubs.push(memSub);
 }
 async function loadSchool(){
   const snap=await db.collection("schools").doc(schoolId).get();
@@ -184,7 +183,8 @@ async function loadRole(){
   }else throw new Error("アカウントの権限が正しくありません。");
 }
 async function checkStaffInvite(u){
-  if(!u.email||u.isAnonymous){alert("このアカウントには管理権限がありません。顧問は学校管理者から招待を受けてください。");await auth.signOut();return;}
+  if(u.isAnonymous){await loadMemberSession(u);return;}
+  if(!u.email){alert("Googleアカウントでログインしてください。");await auth.signOut();return;}
   const inv=await db.collection("staffInvites").doc(u.email).get();
   if(!inv.exists||!inv.data().active){alert("招待が見つかりません。学校管理者に登録を依頼してください。");await auth.signOut();return;}
   const d=inv.data();
@@ -217,27 +217,30 @@ $("#loginForm").addEventListener("submit",async e=>{
   try{
     if(!auth.currentUser||!auth.currentUser.isAnonymous)await auth.signInAnonymously();
     const u=auth.currentUser;
-    const found=await db.collectionGroup("members").where("uid","==",u.uid).limit(1).get();
-    if(!found.empty){
-      const doc=found.docs[0],clubId=doc.ref.parent.parent.id,clubSnap=await db.collection("clubs").doc(clubId).get();
-      activeClubId=clubId;user={name:doc.data().name||name,club:clubSnap.data().name};currentRole="member";syncProfile();showView("appView");listenClub(clubId);render("home");return;
+    const memberSnap=await db.collection("memberAccounts").doc(u.uid).get();
+    if(memberSnap.exists){
+      const m=memberSnap.data(),clubSnap=await db.collection("clubs").doc(m.clubId).get();
+      if(!clubSnap.exists)throw new Error("所属部活動が見つかりません。");
+      activeClubId=m.clubId;user={name:m.name||name,club:clubSnap.data().name};currentRole="member";syncProfile();showView("appView");listenClub(activeClubId);render("home");return;
     }
-    const codeSnap=await db.collection("joinCodes").doc(code).get();
-    if(codeSnap.exists)throw new Error("参加コードの検証方式が未設定です。顧問に申請コードを再発行してもらってください。");
-    const clubDocs=await db.collection("clubs").get();
-    const candidate=clubDocs.docs.find(d=>d.id===codeSnap.data()?.clubId);
-    if(!candidate)throw new Error("参加コードを確認できません。顧問に最新のコードを確認してください。");
+    const appRef=db.collection("applications").doc(u.uid),appSnap=await appRef.get();
+    if(appSnap.exists&&appSnap.data().status==="pending"){alert("参加申請は送信済みです。顧問の承認をお待ちください。");return;}
+    await submitApplication(name,code);
   }catch(err){
     if(err.code==="permission-denied"){alert("参加コードを確認できません。コードまたはFirebaseルールを確認してください。");return;}
     roleError(err);
   }
 });
 async function submitApplication(name,code){
-  const codeSnap=await db.collection("joinCodes").doc(code).get();
-  if(!codeSnap.exists||!codeSnap.data().active)throw new Error("参加コードが無効です。");
-  const clubId=codeSnap.data().clubId;
-  await col(clubId,"applications").doc(auth.currentUser.uid).set({uid:auth.currentUser.uid,name,joinCode:code,status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  await db.collection("applications").doc(auth.currentUser.uid).set({uid:auth.currentUser.uid,name,joinCode:code,status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   alert("参加申請を送信しました。顧問の承認をお待ちください。");
+}
+async function loadMemberSession(u){
+  const member=await db.collection("memberAccounts").doc(u.uid).get();
+  if(!member.exists){showView("loginView");return;}
+  const m=member.data(),club=await db.collection("clubs").doc(m.clubId).get();
+  if(!club.exists){showView("loginView");return;}
+  activeClubId=m.clubId;currentRole="member";user={name:m.name,club:club.data().name};syncProfile();showView("appView");listenClub(activeClubId);render("home");
 }
 $("#avatarButton").addEventListener("click",()=>$("#profilePanel").classList.add("open"));
 $("#closeProfile").addEventListener("click",()=>$("#profilePanel").classList.remove("open"));
@@ -277,7 +280,7 @@ function renderAdmin(page){
  c.innerHTML=h;
  const add=$("#addClubForm");if(add)add.addEventListener("submit",async e=>{e.preventDefault();try{const name=$("#newClubName").value.trim();if(!name)return;await db.collection("clubs").add({schoolId,name,createdAt:firebase.firestore.FieldValue.serverTimestamp()});await loadSchool();renderAdmin("clubs");}catch(err){roleError(err);}});
  const pf=$("#schoolPostForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();try{const target=$("#targetClub").value,ids=target==="all"?clubRecords.map(x=>x.id):[target];if(!ids.length)throw new Error("先に部活動を登録してください。");const title=$("#postTitle").value.trim(),body=$("#postBody").value.trim(),date=$("#postDate")?.value||"";await Promise.all(ids.map(id=>createPost(id,page,title,body,{date})));alert("公開しました。各部活動の画面にリアルタイムで反映されます。");pf.reset();}catch(err){roleError(err);}});
- const inv=$("#inviteForm");if(inv)inv.addEventListener("submit",async e=>{e.preventDefault();try{const email=$("#inviteEmail").value.trim().toLowerCase(),clubId=$("#inviteClub").value,club=clubRecords.find(x=>x.id===clubId);if(!club)throw new Error("部活動を選択してください。");await db.collection("staffInvites").doc(email).set({email,schoolId,clubId,clubName:club.name,active:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert("顧問を招待しました。本人がGoogleログインすると権限が有効になります。");inv.reset();}catch(err){roleError(err);}});
+ const inv=$("#inviteForm");if(inv)inv.addEventListener("submit",async e=>{e.preventDefault();try{const email=$("#inviteEmail").value.trim(),clubId=$("#inviteClub").value,club=clubRecords.find(x=>x.id===clubId);if(!club)throw new Error("部活動を選択してください。");await db.collection("staffInvites").doc(email).set({email,schoolId,clubId,clubName:club.name,active:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});alert("顧問を招待しました。本人がGoogleログインすると権限が有効になります。");inv.reset();}catch(err){roleError(err);}});
 }
 $("#clubDashNav").addEventListener("click",e=>{const b=e.target.closest("button[data-club-admin]");if(b)renderClubAdmin(b.dataset.clubAdmin);});
 function renderClubAdmin(page){
@@ -290,9 +293,9 @@ function renderClubAdmin(page){
  c.innerHTML=h;
  const ff=$("#clubForumForm");if(ff)ff.addEventListener("submit",async e=>{e.preventDefault();try{await createPost(activeClubId,"forumPosts",$("#clubForumTitle").value.trim(),$("#clubForumBody").value.trim());ff.reset();}catch(err){roleError(err);}});
  const pf=$("#clubPostForm");if(pf)pf.addEventListener("submit",async e=>{e.preventDefault();try{await createPost(activeClubId,page,$("#clubPostTitle").value.trim(),$("#clubPostBody").value.trim(),{date:$("#clubPostDate")?.value||""});pf.reset();alert("公開しました。");}catch(err){roleError(err);}});
- const issue=$("#issueCode");if(issue)issue.addEventListener("click",async()=>{try{const code=String(Math.floor(100000+Math.random()*900000));await db.collection("joinCodes").doc(code).create({code,clubId:activeClubId,schoolId,active:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});$("#codeBox").textContent="参加コード："+code+"（部員に共有してください）";}catch(err){roleError(err);}});
- c.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",async()=>{try{const id=b.dataset.approve,app=await col(activeClubId,"applications").doc(id).get();if(!app.exists)return;const d=app.data();await db.runTransaction(async tx=>{tx.update(col(activeClubId,"applications").doc(id),{status:"approved",reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});tx.set(col(activeClubId,"members").doc(id),{uid:id,name:d.name,status:"active",createdAt:firebase.firestore.FieldValue.serverTimestamp()});});}catch(err){roleError(err);}}));
- c.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",async()=>{try{await col(activeClubId,"applications").doc(b.dataset.reject).update({status:"rejected",reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});}catch(err){roleError(err);}}));
+ const issue=$("#issueCode");if(issue)issue.addEventListener("click",async()=>{try{const code=String(Math.floor(100000+Math.random()*900000));await db.collection("joinCodes").doc(code).set({code,clubId:activeClubId,schoolId,active:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});$("#codeBox").textContent="参加コード："+code+"（部員に共有してください）";}catch(err){roleError(err);}});
+ c.querySelectorAll("[data-approve]").forEach(b=>b.addEventListener("click",async()=>{try{const id=b.dataset.approve,appRef=db.collection("applications").doc(id),app=await appRef.get();if(!app.exists)return;const d=app.data();await db.runTransaction(async tx=>{tx.update(appRef,{status:"approved",reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});tx.set(col(activeClubId,"members").doc(id),{uid:id,name:d.name,status:"active",createdAt:firebase.firestore.FieldValue.serverTimestamp()});tx.set(db.collection("memberAccounts").doc(id),{uid:id,name:d.name,clubId:activeClubId,schoolId,status:"active",createdAt:firebase.firestore.FieldValue.serverTimestamp()});});}catch(err){roleError(err);}}));
+ c.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",async()=>{try{await db.collection("applications").doc(b.dataset.reject).update({status:"rejected",reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});}catch(err){roleError(err);}}));
  c.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",async()=>{try{await col(activeClubId,"members").doc(b.dataset.remove).delete();}catch(err){roleError(err);}}));
 }
 function subscribeSchoolClubs(){
@@ -301,7 +304,7 @@ function subscribeSchoolClubs(){
 }
 auth.onAuthStateChanged(async u=>{
   if(!u){showView("loginView");syncProfile();return;}
-  try{await loadRole();}catch(e){roleError(e);}
+  try{if(u.isAnonymous){await loadMemberSession(u);return;}await loadRole();}catch(e){roleError(e);}
 });
 
 </script>
